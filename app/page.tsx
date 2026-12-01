@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
-import { BOARDS, boardBySlug } from "@/lib/boards";
+import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
 
 const TEXT_EMOJIS = [
@@ -20,12 +20,11 @@ const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry"
 const DAILY_NEWS =
   "Добавлены новые доски: признания, геймдев, ретро, визуальные новеллы, железо, наука, еда, путешествия и другие. Разделы ЮГУ вынесены в отдельную группу в боковой панели — писать туда можно как раньше.";
 
-/* ---------- SVG-иконки ---------- */
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
   news: <><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>,
   mail: <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2m4.93-17.07 1.41 1.41M4.93 19.07l1.41-1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
   burger: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
@@ -55,7 +54,6 @@ function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; cla
   );
 }
 
-/* ---------- плеер ---------- */
 function AudioPlayer({ url }: { url: string }) {
   const aRef = useRef<HTMLAudioElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -127,7 +125,7 @@ function AudioPlayer({ url }: { url: string }) {
             <button onClick={() => { const n = !muted; setMuted(n); if (aRef.current) aRef.current.muted = n; }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Звук">
               <I d={muted || vol === 0 ? P.mute : P.vol} className="w-4 h-4" />
             </button>
-            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} onChange={(e) => setV(parseFloat(e.target.value))} className="w-16 accent-blue-600 cursor-pointer" aria-label="Громкость" />
+            <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} onChange={(e) => setV(parseFloat(e.target.value))} className="yurta-range w-16" aria-label="Громкость" />
           </div>
         </div>
       </div>
@@ -232,9 +230,9 @@ export default function Home() {
   const ExpandableText = ({ text, max = 200 }: { text: string; max?: number }) => {
     const [exp, setExp] = useState(false);
     if (!text) return null;
-    if (text.length <= max) return <div className="text-[15px] text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">{renderContent(text)}</div>;
+    if (text.length <= max) return <div className="text-base text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">{renderContent(text)}</div>;
     return (
-      <div className="text-[15px] text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">
+      <div className="text-base text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">
         {exp ? renderContent(text) : renderContent(text.substring(0, max) + "... ")}
         <button onClick={() => setExp(!exp)} className="text-blue-600 dark:text-blue-400 hover:underline text-sm ml-1">{exp ? "Скрыть" : "Читать дальше"}</button>
       </div>
@@ -243,7 +241,6 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans">
-      {/* ===== ШАПКА ===== */}
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           <a href="/" className="flex items-center gap-2 shrink-0">
@@ -292,7 +289,6 @@ export default function Home() {
         )}
       </header>
 
-      {/* ===== МОБИЛЬНЫЙ DRAWER С ДОСКАМИ ===== */}
       {mobileBoards && (
         <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileBoards(false)} />
@@ -301,21 +297,18 @@ export default function Home() {
               <span className="font-bold">Доски</span>
               <button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button>
             </div>
-            <div className="overflow-y-auto p-3 pb-24">
+            <div className="overflow-y-auto p-3 pb-24 yurta-scroll">
               <Sidebar counts={counts} />
             </div>
           </div>
         </div>
       )}
 
-      {/* ===== ОСНОВА ===== */}
       <div className="max-w-7xl mx-auto px-2 sm:px-4 py-5 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_240px] gap-5">
-        {/* левый сайдбар (ПК) */}
-        <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto">
+        <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll">
           <Sidebar counts={counts} />
         </aside>
 
-        {/* лента */}
         <section className="min-w-0 flex flex-col gap-4">
           {posts.length === 0 ? (
             <div className="text-center py-20 text-slate-500 bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800">
@@ -329,12 +322,12 @@ export default function Home() {
               <article key={post.id} id={`post-${post.id}`} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-slate-300 dark:hover:border-slate-600 transition scroll-mt-20">
                 <div className="flex">
                   {hasThumb && !post.is_spoiler && (
-                    <a href={`/board/${post.board_slug}#post-${post.id}`} className="shrink-0 w-20 sm:w-28 border-r border-slate-100 dark:border-slate-800">
-                      <img src={mediaUrl} alt="" loading="lazy" className="w-full h-full object-cover aspect-square" />
+                    <a href={`/board/${post.board_slug}#post-${post.id}`} className="shrink-0 w-32 sm:w-44 border-r border-slate-100 dark:border-slate-800">
+                      <img src={mediaUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
                     </a>
                   )}
-                  <div className="p-3 sm:p-4 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-xs text-slate-500 mb-1 flex-wrap">
+                  <div className="p-4 sm:p-5 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13px] text-slate-500 mb-1.5 flex-wrap">
                       <a href={`/board/${post.board_slug}`} className="font-bold text-blue-700 dark:text-blue-400 hover:underline">/{post.board_slug}/</a>
                       <span>·</span><span>{new Date(post.created_at).toLocaleDateString("ru-RU")}</span>
                       <span>·</span><span className="text-blue-600 dark:text-blue-400">{post.nickname || "Аноним"}</span>
@@ -374,8 +367,7 @@ export default function Home() {
           })}
         </section>
 
-        {/* правый сайдбар (только XL) */}
-        <aside className="hidden xl:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto flex flex-col gap-4">
+        <aside className="hidden xl:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll flex flex-col gap-4">
           <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
             <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать</h2></div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">Здесь пока мало людей. Скинь ссылку однокурсникам — это правда помогает.</p>
