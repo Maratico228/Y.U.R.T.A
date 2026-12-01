@@ -247,11 +247,11 @@ export default function Home() {
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           <a href="/" className="flex items-center gap-2 shrink-0">
             <img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" />
-            <span className="text-lg font-black uppercase tracking-wider hidden sm:block">Y.U.R.T.A</span>
+            {/* Текст Y.U.R.T.A — только на мобильных */}
+            <span className="text-lg font-black uppercase tracking-wider sm:hidden">Y.U.R.T.A</span>
           </a>
 
           <div className="flex items-center gap-2">
-            {/* Кнопка досок — сетка, понятный символ каталога */}
             <button onClick={() => setMobileBoards(true)}
               className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
               aria-label="Доски">
@@ -266,7 +266,6 @@ export default function Home() {
               <I d={P.plus} className="w-4 h-4" /><span className="hidden sm:inline">Создать тред</span>
             </a>
 
-            {/* Кнопка меню — три точки, отличается от сетки */}
             <div className="relative" ref={menuRef}>
               <button onClick={() => setMenuOpen(!menuOpen)}
                 className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
@@ -313,8 +312,14 @@ export default function Home() {
       )}
 
       <div className="max-w-7xl mx-auto px-2 sm:px-4 py-5 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_240px] gap-5">
+        {/* Левый сайдбар — на ПК с title.png сверху */}
         <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll">
-          <Sidebar counts={counts} />
+          <div className="flex flex-col gap-4">
+            <div className="hidden lg:flex justify-center w-full">
+              <img src="/title.png" alt="Y.U.R.T.A" className="w-full h-auto object-contain dark:brightness-0 dark:invert" />
+            </div>
+            <Sidebar counts={counts} />
+          </div>
         </aside>
 
         <section className="min-w-0 flex flex-col gap-4">
@@ -353,7 +358,6 @@ export default function Home() {
                   {!hasImage && !hasVideo && <RenderMedia url={mediaUrl} />}
                 </div>
 
-                {/* Действия: на мобиле только иконки, текст скрыт, перенос запрещён */}
                 <div className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 pb-4 pt-1 flex-wrap">
                   <button onClick={() => toggleReplies(post.id)}
                     className={`flex items-center gap-2 text-sm font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
