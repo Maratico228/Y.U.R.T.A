@@ -1,79 +1,71 @@
-import { createClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
+import { createClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
 
-const ALLOWED = [
-  'humanities', 'engineering', 'sport', 'ecology', 'economy',
-  'oil', 'law', 'polytech', 'general', 'flood',
+export const ALLOWED = [
+  // Общие
+  "general", "conf", "flood",
+  // Интересы
+  "gamedev", "retro", "vn", "tech", "hardware", "science", "books", "cinema", "anime", "manga", "music", "art", "memes",
+  // Жизнь
+  "life", "sport", "fit", "food", "travel", "pets", "money",
+  // ЮГУ
+  "humanities", "engineering", "sport-yugu", "ecology", "economy", "oil", "law", "polytech",
 ];
+
+const MAX_CONTENT = 5000;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const {
-      board_slug, nickname, content,
-      image_url, parent_id, is_spoiler, captchaToken,
-    } = body;
+    const { board_slug, nickname, content, image_url, parent_id, is_spoiler, captchaToken } = body;
 
-    // --- 1. Проверки данных ---
     if (!ALLOWED.includes(board_slug)) {
-      return NextResponse.json({ error: 'Неверный раздел' }, { status: 400 });
+      return NextResponse.json({ error: "Неверный раздел" }, { status: 400 });
     }
     if (!content || !String(content).trim()) {
-      return NextResponse.json({ error: 'Пустое сообщение' }, { status: 400 });
+      return NextResponse.json({ error: "Пустое сообщение" }, { status: 400 });
+    }
+    if (String(content).length > MAX_CONTENT) {
+      return NextResponse.json({ error: `Слишком длинный текст (макс ${MAX_CONTENT})` }, { status: 400 });
     }
 
-    // --- 2. Проверка капчи на сервере ---
     const secret = process.env.TURNSTILE_SECRET_KEY;
     if (!secret) {
-      return NextResponse.json(
-        { error: 'На сервере не задана переменная TURNSTILE_SECRET_KEY' },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: "Сервер не настроен (TURNSTILE_SECRET_KEY)" }, { status: 500 });
     }
     if (!captchaToken) {
-      return NextResponse.json(
-        { error: 'Клиент не прислал токен капчи', codes: ['missing-input-response'] },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Капча не пройдена", codes: ["missing-input-response"] }, { status: 403 });
     }
 
     const form = new URLSearchParams();
-    form.set('secret', secret);
-    form.set('response', captchaToken);
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    if (ip) form.set('remoteip', ip);
+    form.set("secret", secret);
+    form.set("response", String(captchaToken));
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (ip) form.set("remoteip", ip);
 
-    const verifyRes = await fetch(
-      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString(),
-      },
-    );
+    const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
     const verifyData: any = await verifyRes.json();
 
     if (!verifyData.success) {
-      const codes = verifyData['error-codes'] || [];
-      console.error('[create-post] captcha rejected:', codes);
-      return NextResponse.json(
-        { error: 'Капча не прошла проверку', codes },
-        { status: 403 },
-      );
+      console.error("[create-post] captcha rejected:", verifyData["error-codes"]);
+      return NextResponse.json({ error: "Капча не пройдена", codes: verifyData["error-codes"] || [] }, { status: 403 });
     }
 
-    // --- 3. Вставка поста ---
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
     const now = new Date().toISOString();
     const { data, error } = await supabase
-      .from('posts')
+      .from("posts")
       .insert({
         board_slug,
-        nickname: nickname ? String(nickname).trim() : null,
+        nickname: nickname ? String(nickname).slice(0, 40) : null,
         content: String(content).trim(),
         image_url: image_url || null,
         parent_id: parent_id || null,
@@ -84,19 +76,13 @@ export async function POST(request: Request) {
       .select();
 
     if (error) {
-      console.error('[create-post] db error:', error);
-      return NextResponse.json(
-        { error: 'Ошибка базы данных: ' + error.message },
-        { status: 500 },
-      );
+      console.error("[create-post] db error:", error);
+      return NextResponse.json({ error: "Ошибка базы данных: " + error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, data });
   } catch (e: any) {
-    console.error('[create-post] crash:', e);
-    return NextResponse.json(
-      { error: e?.message || 'Внутренняя ошибка сервера' },
-      { status: 500 },
-    );
+    console.error("[create-post] crash:", e);
+    return NextResponse.json({ error: e?.message || "Внутренняя ошибка сервера" }, { status: 500 });
   }
 }
