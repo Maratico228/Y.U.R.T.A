@@ -400,8 +400,8 @@ export default function Home() {
 
         <aside className="hidden xl:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll flex flex-col gap-4">
           <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
-            <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать</h2></div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">Здесь пока мало людей. Скинь ссылку однокурсникам — это правда помогает.</p>
+            <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать проект</h2></div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">Здесь пока мало людей. Скинь ссылку друзьям или однокурсникам — это здорово поможет в развитии проекта.</p>
             <button onClick={copyLink} className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-bold transition ${copied ? "bg-green-600 text-white" : "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300 hover:bg-blue-200"}`}>
               <I d={copied ? P.check : P.copy} className="w-4 h-4" />{copied ? "Скопировано" : "Скопировать ссылку"}
             </button>
