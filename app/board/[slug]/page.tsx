@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { Turnstile } from "@marsidev/react-turnstile";
-import { BOARDS, boardBySlug } from "@/lib/boards";
+import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
 
 const TEXT_EMOJIS = [
@@ -21,7 +21,7 @@ const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry"
 const P = {
   plus: <path d="M12 5v14M5 12h14" />, news: <><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>,
   mail: <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2m4.93-17.07 1.41 1.41M4.93 19.07l1.41-1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />, burger: <path d="M4 6h16M4 12h16M4 18h16" />, close: <path d="M18 6 6 18M6 6l12 12" />,
   search: <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>, attach: <><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>,
   smile: <><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" x2="9.01" y1="9" y2="9" /><line x1="15" x2="15.01" y1="9" y2="9" /></>,
@@ -66,7 +66,7 @@ function AudioPlayer({ url }: { url: string }) {
         </div>
         <div ref={barRef} onClick={seek} className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 cursor-pointer group"><div className="absolute inset-y-0 left-0 rounded-full bg-blue-600" style={{ width: `${pct}%` }} /><div className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-blue-600 shadow opacity-0 group-hover:opacity-100 transition" style={{ left: `calc(${pct}% - 6px)` }} /></div>
         <div className="flex items-center justify-between mt-1"><span className="text-[10px] tabular-nums text-slate-400">{fmt(t)} / {fmt(dur)}</span>
-          <div className="flex items-center gap-1.5"><button onClick={() => { const n = !muted; setMuted(n); if (aRef.current) aRef.current.muted = n; }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Звук"><I d={muted || vol === 0 ? P.mute : P.vol} className="w-4 h-4" /></button><input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} onChange={(e) => setV(parseFloat(e.target.value))} className="w-16 accent-blue-600 cursor-pointer" aria-label="Громкость" /></div>
+          <div className="flex items-center gap-1.5"><button onClick={() => { const n = !muted; setMuted(n); if (aRef.current) aRef.current.muted = n; }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Звук"><I d={muted || vol === 0 ? P.mute : P.vol} className="w-4 h-4" /></button><input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} onChange={(e) => setV(parseFloat(e.target.value))} className="yurta-range w-16" aria-label="Громкость" /></div>
         </div>
       </div>
     </div>
@@ -265,13 +265,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileBoards(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-white dark:bg-[#1a282d] rounded-t-2xl shadow-2xl flex flex-col animate-slide-up">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800"><span className="font-bold">Доски</span><button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button></div>
-            <div className="overflow-y-auto p-3 pb-24"><Sidebar counts={counts} /></div>
+            <div className="overflow-y-auto p-3 pb-24 yurta-scroll"><Sidebar counts={counts} /></div>
           </div>
         </div>
       )}
 
       <div className="max-w-7xl mx-auto px-2 sm:px-4 py-5 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5">
-        <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto"><Sidebar counts={counts} /></aside>
+        <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll"><Sidebar counts={counts} /></aside>
 
         <section className="min-w-0">
           <div className="mb-5">
@@ -291,7 +291,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
             </div>
           </div>
 
-          {/* КНОПКА СОЗДАНИЯ (мобилка) + инлайн-форма (ПК) */}
           <div ref={formRef} className="mb-5">
             {!formOpen ? (
               <button onClick={() => setFormOpen(true)} className="w-full flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-600 text-white px-4 py-3 rounded-xl font-bold transition">
@@ -334,7 +333,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                     {file && (<label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer"><input type="checkbox" checked={isSpoiler} onChange={(e) => setIsSpoiler(e.target.checked)} className="w-4 h-4 accent-blue-600" /> Спойлер</label>)}
                   </div>
 
-                  {/* Капча: скрыта до нажатия */}
                   {!captchaReady ? (
                     <button type="button" onClick={() => setCaptchaReady(true)} className="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
                       <I d={P.shield} className="w-4 h-4" /> Я не робот
