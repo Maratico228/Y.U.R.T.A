@@ -215,7 +215,7 @@ export default function Home() {
     if (!url) return null;
     if (/\.(mp4|webm|mov)$/i.test(url)) return <div className="my-3 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-black"><video src={url} controls className="w-full h-auto max-h-[400px] object-contain" /></div>;
     if (/\.(mp3|wav|ogg|m4a)$/i.test(url)) return <div className="my-3"><AudioPlayer url={url} /></div>;
-    if (/\.(jpg|jpeg|png|gif|webp)$/i.test(url)) return <div className="my-3"><img src={url} alt="" loading="lazy" className="max-w-full h-auto max-h-[400px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
+    if (/\.(jpg|jpeg|png|gif|webp)$/i.test(url)) return <div className="my-3"><img src={url} alt="" loading="lazy" className="w-full h-auto max-h-[400px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="my-3 flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 transition">
         <span className="bg-blue-100 dark:bg-blue-900/40 p-2 rounded-md text-blue-600 dark:text-blue-400"><I d={P.file} className="w-5 h-5" /></span>
@@ -317,36 +317,53 @@ export default function Home() {
           ) : posts.map((post: any) => {
             const isExp = expandedReplies[post.id];
             const mediaUrl = post.image_url;
-            const hasThumb = /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl || "");
+            const hasImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl || "");
+            const hasVideo = /\.(mp4|webm|mov)$/i.test(mediaUrl || "");
             return (
               <article key={post.id} id={`post-${post.id}`} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-slate-300 dark:hover:border-slate-600 transition scroll-mt-20">
-                <div className="flex">
-                  {hasThumb && !post.is_spoiler && (
-                    <a href={`/board/${post.board_slug}#post-${post.id}`} className="shrink-0 w-32 sm:w-44 border-r border-slate-100 dark:border-slate-800">
-                      <img src={mediaUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
-                    </a>
-                  )}
-                  <div className="p-4 sm:p-5 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13px] text-slate-500 mb-1.5 flex-wrap">
-                      <a href={`/board/${post.board_slug}`} className="font-bold text-blue-700 dark:text-blue-400 hover:underline">/{post.board_slug}/</a>
-                      <span>·</span><span>{new Date(post.created_at).toLocaleDateString("ru-RU")}</span>
-                      <span>·</span><span className="text-blue-600 dark:text-blue-400">{post.nickname || "Аноним"}</span>
-                    </div>
-                    <ExpandableText text={post.content} />
-                    {!hasThumb && <RenderMedia url={mediaUrl} />}
+                {/* Изображение/видео сверху на всю ширину */}
+                {(hasImage || hasVideo) && !post.is_spoiler && (
+                  <div className="w-full border-b border-slate-100 dark:border-slate-800">
+                    {hasImage ? (
+                      <img src={mediaUrl} alt="" loading="lazy" className="w-full h-auto max-h-[500px] object-contain bg-slate-50 dark:bg-[#121d21]" />
+                    ) : (
+                      <video src={mediaUrl} controls className="w-full h-auto max-h-[500px] object-contain bg-black" />
+                    )}
                   </div>
+                )}
+
+                {/* Контент снизу */}
+                <div className="p-4 sm:p-5 flex flex-col gap-2">
+                  <div className="flex items-center gap-2 text-sm text-slate-500 flex-wrap">
+                    <a href={`/board/${post.board_slug}`} className="font-bold text-blue-700 dark:text-blue-400 hover:underline">/{post.board_slug}/</a>
+                    <span>·</span>
+                    <span>{new Date(post.created_at).toLocaleDateString("ru-RU")}</span>
+                    <span>·</span>
+                    <span className="text-blue-600 dark:text-blue-400">{post.nickname || "Аноним"}</span>
+                  </div>
+
+                  <ExpandableText text={post.content} />
+
+                  {/* Если нет картинки сверху, но есть другое медиа — показываем здесь */}
+                  {!hasImage && !hasVideo && <RenderMedia url={mediaUrl} />}
                 </div>
 
-                <div className="flex items-center gap-2 px-3 sm:px-4 pb-3">
-                  <button onClick={() => toggleReplies(post.id)} className={`flex items-center gap-2 text-xs font-bold px-2.5 py-1.5 rounded transition ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
-                    <I d={P.reply} className="w-4 h-4" />{post.replies.length}<I d={P.chevron} className={`w-3.5 h-3.5 transition-transform ${isExp ? "rotate-180" : ""}`} />
+                {/* Действия */}
+                <div className="flex items-center gap-2 px-4 sm:px-5 pb-4 pt-1">
+                  <button onClick={() => toggleReplies(post.id)} className={`flex items-center gap-2 text-sm font-bold px-3 py-1.5 rounded-lg transition ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+                    <I d={P.reply} className="w-4 h-4" />{post.replies.length} Ответов
+                    <I d={P.chevron} className={`w-3.5 h-3.5 transition-transform ${isExp ? "rotate-180" : ""}`} />
                   </button>
-                  <button onClick={() => handleShare(post.id, post.board_slug)} className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 py-1.5 rounded transition"><I d={P.share} className="w-4 h-4" /><span className="hidden sm:inline">Поделиться</span></button>
-                  <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${post.id}&body=Причина: `} className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 py-1.5 rounded transition ml-auto"><I d={P.warn} className="w-4 h-4" /><span className="hidden sm:inline">Жалоба</span></a>
+                  <button onClick={() => handleShare(post.id, post.board_slug)} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-1.5 rounded-lg transition">
+                    <I d={P.share} className="w-4 h-4" />Поделиться
+                  </button>
+                  <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${post.id}&body=Причина: `} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-1.5 rounded-lg transition ml-auto">
+                    <I d={P.warn} className="w-4 h-4" />Жалоба
+                  </a>
                 </div>
 
                 {isExp && post.replies.length > 0 && (
-                  <div className="bg-slate-50 dark:bg-[#121d21] border-t border-slate-100 dark:border-slate-800 p-3 sm:p-4 flex flex-col gap-3">
+                  <div className="bg-slate-50 dark:bg-[#121d21] border-t border-slate-100 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-3">
                     {post.replies.map((r: any) => (
                       <div key={r.id} id={`post-${r.id}`} className="text-sm pl-3 border-l-2 border-slate-300 dark:border-slate-700 scroll-mt-20">
                         <div className="flex items-center gap-2 mb-1">
@@ -357,7 +374,7 @@ export default function Home() {
                         <RenderMedia url={r.image_url} />
                       </div>
                     ))}
-                    <div className="mt-1 text-center">
+                    <div className="mt-2 text-center">
                       <a href={`/board/${post.board_slug}#post-${post.id}`} className="inline-block text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline bg-blue-50 dark:bg-slate-800 px-4 py-2 rounded-full">Ответить в треде</a>
                     </div>
                   </div>
