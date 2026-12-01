@@ -2,14 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 const ALLOWED = [
-  // Общие
   "general", "conf", "flood",
-  // Интересы
   "gamedev", "retro", "vn", "tech", "hardware", "science", "books", "cinema", "anime", "manga", "music", "art", "memes",
-  // Жизнь
-  "life", "sport", "fit", "food", "travel", "pets", "money",
-  // ЮГУ
-  "humanities", "engineering", "sport-yugu", "ecology", "economy", "oil", "law", "polytech",
+  "life", "lifesport", "fit", "food", "travel", "pets", "money",
+  "humanities", "engineering", "sport", "ecology", "economy", "oil", "law", "polytech",
 ];
 
 const MAX_CONTENT = 5000;
