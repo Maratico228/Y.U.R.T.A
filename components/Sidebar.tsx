@@ -6,7 +6,6 @@ import { BOARDS, GROUPS, type BoardGroup } from "@/lib/boards";
 type Counts = Record<string, number>;
 
 export default function Sidebar({ counts }: { counts: Counts }) {
-  // ЮГУ свёрнут изначально — как ты просил
   const [open, setOpen] = useState<Record<BoardGroup, boolean>>({
     "Общие": true,
     "Интересы": true,
@@ -36,12 +35,12 @@ export default function Sidebar({ counts }: { counts: Counts }) {
       </div>
 
       {filtered ? (
-        <ul className="flex flex-col gap-0.5 max-h-[60vh] overflow-y-auto">
+        <ul className="flex flex-col gap-0.5 max-h-[60vh] overflow-y-auto yurta-scroll">
           {filtered.map((b) => <Row key={b.slug} b={b} count={counts[b.slug]} />)}
           {filtered.length === 0 && <li className="text-xs text-slate-400 px-2 py-4 text-center">Ничего не найдено</li>}
         </ul>
       ) : (
-        <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1">
+        <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1 yurta-scroll">
           {GROUPS.map((g) => {
             const items = BOARDS.filter((b) => b.group === g);
             const total = items.reduce((s, b) => s + (counts[b.slug] || 0), 0);
