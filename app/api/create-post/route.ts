@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
-export const ALLOWED = [
+const ALLOWED = [
   // Общие
   "general", "conf", "flood",
   // Интересы
