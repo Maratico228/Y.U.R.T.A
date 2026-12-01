@@ -28,6 +28,8 @@ const P = {
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
   burger: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  grid: <><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></>,
+  dots: <><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></>,
   reply: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
   chevron: <path d="m6 9 6 6 6-6" />,
   share: <><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="15" x2="12" y2="3" /></>,
@@ -215,7 +217,7 @@ export default function Home() {
     if (!url) return null;
     if (/\.(mp4|webm|mov)$/i.test(url)) return <div className="my-3 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-black"><video src={url} controls className="w-full h-auto max-h-[400px] object-contain" /></div>;
     if (/\.(mp3|wav|ogg|m4a)$/i.test(url)) return <div className="my-3"><AudioPlayer url={url} /></div>;
-    if (/\.(jpg|jpeg|png|gif|webp)$/i.test(url)) return <div className="my-3"><img src={url} alt="" loading="lazy" className="w-full h-auto max-h-[400px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
+    if (/\.(jpg|jpeg|png|gif|webp)/i.test(url)) return <div className="my-3"><img src={url} alt="" loading="lazy" className="w-full h-auto max-h-[400px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="my-3 flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 transition">
         <span className="bg-blue-100 dark:bg-blue-900/40 p-2 rounded-md text-blue-600 dark:text-blue-400"><I d={P.file} className="w-5 h-5" /></span>
@@ -249,8 +251,11 @@ export default function Home() {
           </a>
 
           <div className="flex items-center gap-2">
-            <button onClick={() => setMobileBoards(true)} className="lg:hidden flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 py-2 rounded-lg">
-              <I d={P.burger} className="w-5 h-5" /><span className="hidden xs:inline">Доски</span>
+            {/* Кнопка досок — сетка, понятный символ каталога */}
+            <button onClick={() => setMobileBoards(true)}
+              className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              aria-label="Доски">
+              <I d={P.grid} className="w-5 h-5" />
             </button>
 
             <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg">
@@ -261,9 +266,12 @@ export default function Home() {
               <I d={P.plus} className="w-4 h-4" /><span className="hidden sm:inline">Создать тред</span>
             </a>
 
+            {/* Кнопка меню — три точки, отличается от сетки */}
             <div className="relative" ref={menuRef}>
-              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300" aria-label="Ещё">
-                <I d={menuOpen ? P.close : P.burger} className="w-5 h-5" />
+              <button onClick={() => setMenuOpen(!menuOpen)}
+                className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+                aria-label="Ещё">
+                <I d={menuOpen ? P.close : P.dots} className="w-5 h-5" />
               </button>
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
@@ -317,11 +325,10 @@ export default function Home() {
           ) : posts.map((post: any) => {
             const isExp = expandedReplies[post.id];
             const mediaUrl = post.image_url;
-            const hasImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(mediaUrl || "");
-            const hasVideo = /\.(mp4|webm|mov)$/i.test(mediaUrl || "");
+            const hasImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)/i.test(mediaUrl);
+            const hasVideo = mediaUrl && /\.(mp4|webm|mov)/i.test(mediaUrl);
             return (
               <article key={post.id} id={`post-${post.id}`} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-slate-300 dark:hover:border-slate-600 transition scroll-mt-20">
-                {/* Изображение/видео сверху на всю ширину */}
                 {(hasImage || hasVideo) && !post.is_spoiler && (
                   <div className="w-full border-b border-slate-100 dark:border-slate-800">
                     {hasImage ? (
@@ -332,7 +339,6 @@ export default function Home() {
                   </div>
                 )}
 
-                {/* Контент снизу */}
                 <div className="p-4 sm:p-5 flex flex-col gap-2">
                   <div className="flex items-center gap-2 text-sm text-slate-500 flex-wrap">
                     <a href={`/board/${post.board_slug}`} className="font-bold text-blue-700 dark:text-blue-400 hover:underline">/{post.board_slug}/</a>
@@ -344,21 +350,25 @@ export default function Home() {
 
                   <ExpandableText text={post.content} />
 
-                  {/* Если нет картинки сверху, но есть другое медиа — показываем здесь */}
                   {!hasImage && !hasVideo && <RenderMedia url={mediaUrl} />}
                 </div>
 
-                {/* Действия */}
-                <div className="flex items-center gap-2 px-4 sm:px-5 pb-4 pt-1">
-                  <button onClick={() => toggleReplies(post.id)} className={`flex items-center gap-2 text-sm font-bold px-3 py-1.5 rounded-lg transition ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
-                    <I d={P.reply} className="w-4 h-4" />{post.replies.length} Ответов
+                {/* Действия: на мобиле только иконки, текст скрыт, перенос запрещён */}
+                <div className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 pb-4 pt-1 flex-wrap">
+                  <button onClick={() => toggleReplies(post.id)}
+                    className={`flex items-center gap-2 text-sm font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+                    <I d={P.reply} className="w-4 h-4" />
+                    <span className="tabular-nums">{post.replies.length}</span>
+                    <span className="hidden sm:inline">Ответов</span>
                     <I d={P.chevron} className={`w-3.5 h-3.5 transition-transform ${isExp ? "rotate-180" : ""}`} />
                   </button>
-                  <button onClick={() => handleShare(post.id, post.board_slug)} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-1.5 rounded-lg transition">
-                    <I d={P.share} className="w-4 h-4" />Поделиться
+                  <button onClick={() => handleShare(post.id, post.board_slug)}
+                    className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                    <I d={P.share} className="w-4 h-4" /><span className="hidden sm:inline">Поделиться</span>
                   </button>
-                  <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${post.id}&body=Причина: `} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-1.5 rounded-lg transition ml-auto">
-                    <I d={P.warn} className="w-4 h-4" />Жалоба
+                  <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${post.id}&body=Причина: `}
+                    className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap ml-auto">
+                    <I d={P.warn} className="w-4 h-4" /><span className="hidden sm:inline">Жалоба</span>
                   </a>
                 </div>
 
