@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { boardBySlug } from "@/lib/boards";
 
@@ -21,9 +21,8 @@ const P = {
   home: <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
-  burger: <path d="M4 6h16M4 12h16M4 18h16" />,
-  close: <path d="M18 6 6 18M6 6l12 12" />,
   dots: <><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></>,
+  close: <path d="M18 6 6 18M6 6l12 12" />,
   share: <><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="15" x2="12" y2="3" /></>,
   warn: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
   file: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></>,
@@ -164,15 +163,16 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
   };
 
   const handleShare = () => {
-    const text = post?.content || "";
+    if (!post) return;
+    const text = post.content || "";
     const truncatedText = text.length > 300 ? text.substring(0, 300) + "..." : text;
-    const author = post?.nickname || "Аноним";
-    const board = post?.board_slug;
-    const date = new Date(post?.created_at).toLocaleDateString("ru-RU");
-    const url = `https://y-u-r-t-a.ru/board/${board}/${post?.id}`;
-    
+    const author = post.nickname || "Аноним";
+    const board = post.board_slug;
+    const date = new Date(post.created_at).toLocaleDateString("ru-RU");
+    const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
+
     const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
-    
+
     navigator.clipboard.writeText(shareText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -301,8 +301,6 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
           </div>
         )}
       </div>
-
-      <style>{`@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}.animate-slide-up{animation:slideUp .25s ease-out}`}</style>
     </main>
   );
 }
