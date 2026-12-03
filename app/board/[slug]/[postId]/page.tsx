@@ -130,7 +130,6 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
   const menuRef = useRef<HTMLDivElement>(null);
 
   const postId = parseInt(params.postId);
-  const currentBoard = boardBySlug(params.slug);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
@@ -157,8 +156,20 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
     const { data: postData } = await supabase.from("posts").select("*").eq("id", postId).single();
     if (postData) {
       setPost(postData);
-      const { data: repliesData } = await supabase.from("posts").select("*").eq("parent_id", postId).order("created_at", { ascending: true });
-      setReplies(repliesData || []);
+      // Получаем ВСЕ посты доски для рекурсивного поиска ответов
+      const { data: allPosts } = await supabase.from("posts").select("*").eq("board_slug", params.slug);
+      if (allPosts) {
+        const allReplies: any[] = [];
+        const queue = [postId];
+        while (queue.length > 0) {
+          const currentId = queue.shift();
+          const children = allPosts.filter((p: any) => p.parent_id === currentId);
+          allReplies.push(...children);
+          queue.push(...children.map((c: any) => c.id));
+        }
+        allReplies.sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        setReplies(allReplies);
+      }
     }
   };
 
@@ -179,10 +190,23 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
     });
   };
 
+  // Все посты в треде (root + ответы) для определения типа ссылки
+  const allPostsInThread = post ? [post, ...replies] : [];
+
   const renderContent = (text: string) => {
     if (!text) return null;
     let f = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    f = f.replace(/&gt;&gt;(\d+)/g, (_m, id) => `<a href="/board/${params.slug}/${id}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`);
+    f = f.replace(/&gt;&gt;(\d+)/g, (_m, idStr) => {
+      const targetId = parseInt(idStr);
+      const targetPost = allPostsInThread.find((p: any) => p.id === targetId);
+      if (!targetPost) return `<span class="text-slate-400">>>${idStr}</span>`;
+      const isRoot = targetPost.parent_id === null;
+      if (isRoot) {
+        return `<a href="/board/${params.slug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      } else {
+        return `<a href="/board/${params.slug}/${post.id}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      }
+    });
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
     TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
     f = f.replace(/\n/g, "<br/>");
@@ -248,6 +272,7 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
       </header>
 
       <div className="max-w-4xl mx-auto px-2 sm:px-4 py-5">
+        {/* Главный пост */}
         <article className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="p-4 sm:p-6">
             <div className="flex items-center gap-2 text-sm text-slate-500 mb-3 flex-wrap">
@@ -279,12 +304,13 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
           </div>
         </article>
 
+        {/* Все ответы в треде */}
         {replies.length > 0 && (
           <div className="mt-6">
             <h2 className="text-lg font-bold mb-4 text-slate-700 dark:text-slate-300">Ответы ({replies.length})</h2>
             <div className="flex flex-col gap-3">
               {replies.map((reply: any) => (
-                <article key={reply.id} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                <article key={reply.id} id={`post-${reply.id}`} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4 scroll-mt-20">
                   <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
                     <span className="font-bold text-slate-700 dark:text-slate-300">{reply.nickname || "Аноним"}</span>
                     <span>·</span>
