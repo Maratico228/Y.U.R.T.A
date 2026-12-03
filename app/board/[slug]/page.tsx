@@ -34,6 +34,8 @@ const P = {
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /><line x1="4" y1="4" x2="20" y2="20" /></>,
   check: <path d="M20 6 9 17l-5-5" />, chevron: <path d="m6 9 6 6 6-6" />,
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
+  dots: <><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></>,
+  grid: <><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></>,
 };
 
 function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; className?: string; fill?: boolean }) {
@@ -87,6 +89,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   const [captchaReady, setCaptchaReady] = useState(false); const [captchaToken, setCaptchaToken] = useState<string | null>(null); const captchaTokenRef = useRef<string | null>(null); const turnstileRef = useRef<any>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [copied, setCopied] = useState<number | false>(false);
 
   const formRef = useRef<HTMLDivElement>(null); const menuRef = useRef<HTMLDivElement>(null); const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -174,7 +177,22 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     }; };
   });
 
-  const handleShare = (id: number) => { navigator.clipboard.writeText(`Читай темы на "Юрте"! https://y-u-r-t-a.ru/board/${params.slug}#post-${id}`).then(() => alert("Ссылка скопирована!")); };
+  const handleShare = (post: any) => {
+    const text = post.content || "";
+    const truncatedText = text.length > 300 ? text.substring(0, 300) + "..." : text;
+    const author = post.nickname || "Аноним";
+    const board = post.board_slug;
+    const date = new Date(post.created_at).toLocaleDateString("ru-RU");
+    const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
+
+    const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
+
+    navigator.clipboard.writeText(shareText).then(() => {
+      setCopied(post.id);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
   const handleReplyClick = (id: number) => {
     setReplyTo({ id }); setActiveTab("board"); setFormOpen(true);
     setContent((prev) => `>>${id}\n${prev.replace(/^>>\d+\n/, "")}`);
@@ -194,7 +212,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const renderContent = (text: string) => {
     let f = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    f = f.replace(/&gt;&gt;(\d+)/g, (_m, id) => `<a href="#post-${id}" onclick="event.preventDefault(); const el=document.getElementById('post-${id}'); if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('ring-2','ring-blue-500','bg-blue-500/10');setTimeout(()=>el.classList.remove('ring-2','ring-blue-500','bg-blue-500/10'),2000);}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`);
+    f = f.replace(/&gt;&gt;(\d+)/g, (_m, id) => `<a href="/board/${params.slug}/${id}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`);
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-6 h-6 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
     TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
     f = f.replace(/\n/g, "<br/>");
@@ -211,7 +229,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     );
     if (/\.(mp4|webm|mov)$/i.test(url)) return <div className="mt-3 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-black"><video src={url} controls className="w-full h-auto max-h-[420px] object-contain" /></div>;
     if (/\.(mp3|wav|ogg|m4a)$/i.test(url)) return <AudioPlayer url={url} />;
-    if (/\.(jpg|jpeg|png|gif|webp)$/i.test(url)) return <div className="mt-3"><img src={url} alt="" loading="lazy" className="max-w-full h-auto max-h-[420px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
+    if (/\.(jpg|jpeg|png|gif|webp)/i.test(url)) return <div className="mt-3"><img src={url} alt="" loading="lazy" className="max-w-full h-auto max-h-[420px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 transition">
         <span className="bg-blue-100 dark:bg-blue-900/40 p-2 rounded-md text-blue-600 dark:text-blue-400"><I d={P.file} className="w-5 h-5" /></span>
@@ -238,10 +256,10 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           <a href="/" className="shrink-0"><img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" /></a>
           <div className="flex items-center gap-2">
-            <button onClick={() => setMobileBoards(true)} className="lg:hidden flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 py-2 rounded-lg"><I d={P.burger} className="w-5 h-5" />Доски</button>
+            <button onClick={() => setMobileBoards(true)} className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition" aria-label="Доски"><I d={P.grid} className="w-5 h-5" /></button>
             <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg"><I d={P.news} className="w-4 h-4" />Новость дня</button>
             <div className="relative" ref={menuRef}>
-              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300" aria-label="Ещё"><I d={menuOpen ? P.close : P.burger} className="w-5 h-5" /></button>
+              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition" aria-label="Ещё"><I d={menuOpen ? P.close : P.dots} className="w-5 h-5" /></button>
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
                   <a href="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.news} className="w-4 h-4" />Лента</a>
@@ -386,7 +404,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                         <span className={`font-bold ${thread.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{thread.nickname || "Аноним"}</span>
                         <span className="text-xs text-slate-400">{new Date(thread.created_at).toLocaleString("ru-RU")}</span>
                         <span className="text-xs text-slate-400 ml-auto">№{thread.id} · Ответов: {replies.length}</span>
-                        <button onClick={() => handleShare(thread.id)} className="text-slate-400 hover:text-blue-500"><I d={P.share} className="w-4 h-4" /></button>
+                        <button onClick={() => handleShare(thread)} className="text-slate-400 hover:text-blue-500"><I d={copied === thread.id ? P.check : P.share} className="w-4 h-4" /></button>
                         <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${thread.id}&body=Причина: `} className="text-slate-400 hover:text-red-500"><I d={P.warn} className="w-4 h-4" /></a>
                       </div>
                       <div className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap">{renderContent(thread.content)}</div>
