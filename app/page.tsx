@@ -146,6 +146,14 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // Flat list всех постов + map postId → rootId
+  const allPosts = posts.flatMap((root: any) => [root, ...root.replies]);
+  const postToRootMap: Record<number, number> = {};
+  posts.forEach((root: any) => {
+    postToRootMap[root.id] = root.id;
+    root.replies.forEach((r: any) => { postToRootMap[r.id] = root.id; });
+  });
+
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme !== "light") { document.documentElement.classList.add("dark"); setIsDark(true); }
@@ -220,10 +228,18 @@ export default function Home() {
   const renderContent = (text: string) => {
     if (!text) return null;
     let f = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    f = f.replace(/&gt;&gt;(\d+)/g, (_m, id) => {
-      const targetPost = posts.find((p: any) => p.id === parseInt(id));
-      const targetSlug = targetPost?.board_slug || "general";
-      return `<a href="/board/${targetSlug}/${id}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`;
+    f = f.replace(/&gt;&gt;(\d+)/g, (_m, idStr) => {
+      const targetId = parseInt(idStr);
+      const targetPost = allPosts.find((p: any) => p.id === targetId);
+      if (!targetPost) return `<span class="text-slate-400">>>${idStr}</span>`;
+      const targetSlug = targetPost.board_slug || "general";
+      const isRoot = targetPost.parent_id === null;
+      const rootId = postToRootMap[targetId] || targetId;
+      if (isRoot) {
+        return `<a href="/board/${targetSlug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      } else {
+        return `<a href="/board/${targetSlug}/${rootId}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      }
     });
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
     TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
