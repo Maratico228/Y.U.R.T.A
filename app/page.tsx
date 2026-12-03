@@ -225,4 +225,216 @@ export default function Home() {
       const targetSlug = targetPost?.board_slug || "general";
       return `<a href="/board/${targetSlug}/${id}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`;
     });
-    PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style
+    PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
+    TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
+    f = f.replace(/\n/g, "<br/>");
+    return <div dangerouslySetInnerHTML={{ __html: f }} />;
+  };
+
+  const RenderMedia = ({ url }: { url: string }) => {
+    if (!url) return null;
+    if (/\.(mp4|webm|mov)$/i.test(url)) return <div className="my-3 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-black"><video src={url} controls className="w-full h-auto max-h-[400px] object-contain" /></div>;
+    if (/\.(mp3|wav|ogg|m4a)$/i.test(url)) return <div className="my-3"><AudioPlayer url={url} /></div>;
+    if (/\.(jpg|jpeg|png|gif|webp)/i.test(url)) return <div className="my-3"><img src={url} alt="" loading="lazy" className="w-full h-auto max-h-[400px] rounded-lg border border-slate-200 dark:border-slate-700 object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /></div>;
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className="my-3 flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 transition">
+        <span className="bg-blue-100 dark:bg-blue-900/40 p-2 rounded-md text-blue-600 dark:text-blue-400"><I d={P.file} className="w-5 h-5" /></span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-bold text-slate-800 dark:text-white truncate">{url.split("/").pop() || "Прикреплённый файл"}</span>
+          <span className="block text-xs text-slate-500">Нажмите, чтобы скачать</span>
+        </span>
+      </a>
+    );
+  };
+
+  const ExpandableText = ({ text, max = 200 }: { text: string; max?: number }) => {
+    const [exp, setExp] = useState(false);
+    if (!text) return null;
+    if (text.length <= max) return <div className="text-base text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">{renderContent(text)}</div>;
+    return (
+      <div className="text-base text-slate-900 dark:text-white mb-2 leading-relaxed whitespace-pre-wrap">
+        {exp ? renderContent(text) : renderContent(text.substring(0, max) + "... ")}
+        <button onClick={() => setExp(!exp)} className="text-blue-600 dark:text-blue-400 hover:underline text-sm ml-1">{exp ? "Скрыть" : "Читать дальше"}</button>
+      </div>
+    );
+  };
+
+  return (
+    <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans">
+      <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
+          <a href="/" className="flex items-center gap-2 shrink-0">
+            <img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" />
+            <span className="text-lg font-black uppercase tracking-wider sm:hidden">Y.U.R.T.A</span>
+          </a>
+
+          <div className="flex items-center gap-2">
+            <button onClick={() => setMobileBoards(true)}
+              className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              aria-label="Доски">
+              <I d={P.grid} className="w-5 h-5" />
+            </button>
+
+            <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg">
+              <I d={P.news} className="w-4 h-4" />Новость дня
+            </button>
+
+            <a href="/board/general" className="flex items-center gap-2 bg-blue-700 hover:bg-blue-600 text-white px-3 py-2 rounded-lg font-medium text-sm transition">
+              <I d={P.plus} className="w-4 h-4" /><span className="hidden sm:inline">Создать тред</span>
+            </a>
+
+            <div className="relative" ref={menuRef}>
+              <button onClick={() => setMenuOpen(!menuOpen)}
+                className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+                aria-label="Ещё">
+                <I d={menuOpen ? P.close : P.dots} className="w-5 h-5" />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
+                  <a href="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.news} className="w-4 h-4" />Лента</a>
+                  <button onClick={() => { setIsNewsOpen(!isNewsOpen); setMenuOpen(false); }} className="md:hidden flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left"><I d={P.news} className="w-4 h-4" />Новость дня</button>
+                  <a href="mailto:officialyurta@gmail.com" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.mail} className="w-4 h-4" />Написать админу</a>
+                  <button onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left">
+                    <I d={isDark ? P.sun : P.moon} className="w-4 h-4" />{isDark ? "Светлая тема" : "Тёмная тема"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {isNewsOpen && (
+          <div className="bg-blue-50 dark:bg-[#121d21] border-t border-blue-200 dark:border-slate-800 px-4 py-3">
+            <div className="max-w-7xl mx-auto">
+              <h3 className="font-bold text-blue-800 dark:text-blue-400 mb-1">ОБНОВЛЕНИЕ</h3>
+              <p className="text-slate-700 dark:text-slate-300 text-sm">{DAILY_NEWS}</p>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {mobileBoards && (
+        <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileBoards(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-white dark:bg-[#1a282d] rounded-t-2xl shadow-2xl flex flex-col animate-slide-up">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+              <span className="font-bold">Доски</span>
+              <button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button>
+            </div>
+            <div className="overflow-y-auto p-3 pb-24 yurta-scroll">
+              <Sidebar counts={counts} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 py-5 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_240px] gap-5">
+        <aside className="hidden lg:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll">
+          <div className="flex flex-col gap-4">
+            <div className="hidden lg:flex justify-center w-full">
+              <img src="/title.png" alt="Y.U.R.T.A" className="w-full h-auto object-contain dark:brightness-0 dark:invert" />
+            </div>
+            <Sidebar counts={counts} />
+          </div>
+        </aside>
+
+        <section className="min-w-0 flex flex-col gap-4">
+          {posts.length === 0 ? (
+            <div className="text-center py-20 text-slate-500 bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800">
+              Пока пусто. Создайте первый тред.
+            </div>
+          ) : posts.map((post: any) => {
+            const isExp = expandedReplies[post.id];
+            const mediaUrl = post.image_url;
+            const hasImage = mediaUrl && /\.(jpg|jpeg|png|gif|webp)/i.test(mediaUrl);
+            const hasVideo = mediaUrl && /\.(mp4|webm|mov)/i.test(mediaUrl);
+            return (
+              <article key={post.id} id={`post-${post.id}`} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-slate-300 dark:hover:border-slate-600 transition scroll-mt-20">
+                {(hasImage || hasVideo) && !post.is_spoiler && (
+                  <div className="w-full border-b border-slate-100 dark:border-slate-800">
+                    {hasImage ? (
+                      <img src={mediaUrl} alt="" loading="lazy" className="w-full h-auto max-h-[500px] object-contain bg-slate-50 dark:bg-[#121d21]" />
+                    ) : (
+                      <video src={mediaUrl} controls className="w-full h-auto max-h-[500px] object-contain bg-black" />
+                    )}
+                  </div>
+                )}
+
+                <div className="p-4 sm:p-5 flex flex-col gap-2">
+                  <div className="flex items-center gap-2 text-sm text-slate-500 flex-wrap">
+                    <a href={`/board/${post.board_slug}`} className="font-bold text-blue-700 dark:text-blue-400 hover:underline">/{post.board_slug}/</a>
+                    <span>·</span>
+                    <span>{new Date(post.created_at).toLocaleDateString("ru-RU")}</span>
+                    <span>·</span>
+                    <span className="text-blue-600 dark:text-blue-400">{post.nickname || "Аноним"}</span>
+                  </div>
+
+                  <ExpandableText text={post.content} />
+
+                  {!hasImage && !hasVideo && <RenderMedia url={mediaUrl} />}
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 pb-4 pt-1 flex-wrap">
+                  <button onClick={() => toggleReplies(post.id)}
+                    className={`flex items-center gap-2 text-sm font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap ${isExp ? "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300" : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+                    <I d={P.reply} className="w-4 h-4" />
+                    <span className="tabular-nums">{post.replies.length}</span>
+                    <span className="hidden sm:inline">Ответов</span>
+                    <I d={P.chevron} className={`w-3.5 h-3.5 transition-transform ${isExp ? "rotate-180" : ""}`} />
+                  </button>
+                  <button onClick={() => handleShare(post)}
+                    className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                    <I d={copied === post.id ? P.check : P.share} className="w-4 h-4" />
+                    <span className="hidden sm:inline">{copied === post.id ? "Скопировано!" : "Поделиться"}</span>
+                  </button>
+                  <a href={`mailto:officialyurta@gmail.com?subject=Жалоба на пост №${post.id}&body=Причина: `}
+                    className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 sm:px-3 py-1.5 rounded-lg transition whitespace-nowrap ml-auto">
+                    <I d={P.warn} className="w-4 h-4" /><span className="hidden sm:inline">Жалоба</span>
+                  </a>
+                </div>
+
+                {isExp && post.replies.length > 0 && (
+                  <div className="bg-slate-50 dark:bg-[#121d21] border-t border-slate-100 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-3">
+                    {post.replies.map((r: any) => (
+                      <div key={r.id} id={`post-${r.id}`} className="text-sm pl-3 border-l-2 border-slate-300 dark:border-slate-700 scroll-mt-20">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">{r.nickname || "Аноним"}</span>
+                          <span className="text-[10px] text-slate-400">{new Date(r.created_at).toLocaleString("ru-RU")}</span>
+                        </div>
+                        <div className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{renderContent(r.content)}</div>
+                        <RenderMedia url={r.image_url} />
+                      </div>
+                    ))}
+                    <div className="mt-2 text-center">
+                      <a href={`/board/${post.board_slug}/${post.id}`} className="inline-block text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline bg-blue-50 dark:bg-slate-800 px-4 py-2 rounded-full">Открыть тред</a>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </section>
+
+        <aside className="hidden xl:block self-start sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto yurta-scroll flex flex-col gap-4">
+          <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать</h2></div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">Здесь пока мало людей. Скинь ссылку однокурсникам — это правда помогает.</p>
+            <button onClick={copyLink} className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-bold transition ${copied === -1 ? "bg-green-600 text-white" : "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300 hover:bg-blue-200"}`}>
+              <I d={copied === -1 ? P.check : P.copy} className="w-4 h-4" />{copied === -1 ? "Скопировано" : "Скопировать ссылку"}
+            </button>
+          </div>
+          <a href="/rules" className="bg-white dark:bg-[#1a282d] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-3">
+            <span className="bg-blue-50 dark:bg-blue-900/30 p-2 rounded text-blue-600 dark:text-blue-400"><I d={P.book} className="w-4 h-4" /></span>
+            <span className="font-bold text-sm">Правила Юрты</span>
+          </a>
+          <a href="/guide" className="bg-white dark:bg-[#1a282d] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-3">
+            <span className="bg-emerald-50 dark:bg-emerald-900/30 p-2 rounded text-emerald-600 dark:text-emerald-400"><I d={P.info} className="w-4 h-4" /></span>
+            <span className="font-bold text-sm">Как пользоваться?</span>
+          </a>
+        </aside>
+      </div>
+
+      <style>{`@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}.animate-slide-up{animation:slideUp .25s ease-out}`}</style>
+    </main>
+  );
+}
