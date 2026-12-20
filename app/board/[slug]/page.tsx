@@ -6,6 +6,7 @@ import { Turnstile } from "@marsidev/react-turnstile";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
 import TitleToast from "@/components/TitleToast";
+import TitleBadges from "@/components/TitleBadges";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -20,7 +21,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени";
+  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -108,23 +109,20 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [titleStatus, setTitleStatus] = useState<string | null>(null);
+  const [titlesMap, setTitlesMap] = useState<Record<string, any[]>>({});
 
   const formRef = useRef<HTMLDivElement>(null); const menuRef = useRef<HTMLDivElement>(null); const textareaRef = useRef<HTMLTextAreaElement>(null);
   const achievementAudio = useRef<HTMLAudioElement | null>(null);
 
   const setToken = (token: string | null) => { captchaTokenRef.current = token; setCaptchaToken(token); };
 
-  // === БЕЗОПАСНЫЙ FETCH С ТОКЕНОМ ===
   const authFetch = async (url: string, body: any = {}) => {
     const supabase = getSupabase();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error("Нет сессии");
     return fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${session.access_token}`,
-      },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${session.access_token}` },
       body: JSON.stringify(body),
     });
   };
@@ -163,7 +161,24 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     setIsFetching(true);
     const supabase = getSupabase();
     const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
-    if (data) setPosts(data);
+    if (data) {
+      setPosts(data);
+      // загрузка активных титулов авторов
+      const ids = Array.from(new Set(data.map((p: any) => p.user_id).filter(Boolean)));
+      if (ids.length > 0) {
+        try {
+          const res = await fetch("/api/get-titles", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userIds: ids }),
+          });
+          const r = await res.json();
+          setTitlesMap(r.map || {});
+        } catch { setTitlesMap({}); }
+      } else {
+        setTitlesMap({});
+      }
+    }
     setIsFetching(false);
   };
 
@@ -176,19 +191,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         setNewTitles(result.titles);
         if (achievementAudio.current) achievementAudio.current.play().catch(() => {});
       }
-    } catch (e) {
-      console.warn("Title check failed:", e);
-    }
+    } catch (e) { console.warn("Title check failed:", e); }
   };
 
   const installTitles = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (!text || text.trim().length < 10) {
-        setTitleStatus("Буфер пуст или слишком короткий");
-        setTimeout(() => setTitleStatus(null), 3000);
-        return;
-      }
+      if (!text || text.trim().length < 10) { setTitleStatus("Буфер пуст или слишком короткий"); setTimeout(() => setTitleStatus(null), 3000); return; }
       const res = await authFetch("/api/verify-title-password", { password: text.trim() });
       const result = await res.json();
       if (res.ok) {
@@ -196,18 +205,10 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         const result2 = await res2.json();
         const n = result2.titles?.length || 0;
         setTitleStatus(n > 0 ? `✓ Титулы активированы! Новых: ${n}` : "✓ Пароль верный. Новых титулов пока нет.");
-        if (n > 0 && result2.titles) {
-          setNewTitles(result2.titles);
-          if (achievementAudio.current) achievementAudio.current.play().catch(() => {});
-        }
-      } else if (res.status === 401) {
-        setTitleStatus("Нет сессии — сначала создай любой пост");
-      } else {
-        setTitleStatus(result.error || "Неверный пароль");
-      }
-    } catch (e: any) {
-      setTitleStatus(e?.message === "Нет сессии" ? "Нет сессии — сначала создай любой пост" : "Не удалось прочитать буфер обмена");
-    }
+        if (n > 0 && result2.titles) { setNewTitles(result2.titles); if (achievementAudio.current) achievementAudio.current.play().catch(() => {}); }
+      } else if (res.status === 401) { setTitleStatus("Нет сессии — сначала создай любой пост"); }
+      else { setTitleStatus(result.error || "Неверный пароль"); }
+    } catch (e: any) { setTitleStatus(e?.message === "Нет сессии" ? "Нет сессии — сначала создай любой пост" : "Не удалось прочитать буфер обмена"); }
     setTimeout(() => setTitleStatus(null), 3500);
   };
 
@@ -239,43 +240,19 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
 
-      const response = await fetch("/api/create-post", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          board_slug: params.slug,
-          nickname: nickname.trim() || null,
-          content: content.trim() || null,
-          image_url: fileUrl,
-          parent_id: replyTo ? replyTo.id : null,
-          is_spoiler: isSpoiler,
-          captchaToken: token,
-        }),
-      });
+      const response = await fetch("/api/create-post", { method: "POST", headers, body: JSON.stringify({ board_slug: params.slug, nickname: nickname.trim() || null, content: content.trim() || null, image_url: fileUrl, parent_id: replyTo ? replyTo.id : null, is_spoiler: isSpoiler, captchaToken: token }) });
       const result = await response.json();
 
       if (!response.ok || result.error) {
         const codes = Array.isArray(result.codes) && result.codes.length ? ` (${result.codes.join(", ")})` : "";
-        setErrorMsg((result.error || "Ошибка отправки") + codes);
-        setLoading(false); setToken(null);
-        if (turnstileRef.current) turnstileRef.current.reset();
-        return;
+        setErrorMsg((result.error || "Ошибка отправки") + codes); setLoading(false); setToken(null); if (turnstileRef.current) turnstileRef.current.reset(); return;
       }
-
-      if (result.sessionToken) {
-        await supabase.auth.setSession({
-          access_token: result.sessionToken,
-          refresh_token: "",
-        });
-      }
-
+      if (result.sessionToken) { await supabase.auth.setSession({ access_token: result.sessionToken, refresh_token: "" }); }
       if (replyTo) {
-        const parentPost = posts.find((p: any) => p.id === replyTo.id);
-        let rootId = replyTo.id;
+        const parentPost = posts.find((p: any) => p.id === replyTo.id); let rootId = replyTo.id;
         if (parentPost && parentPost.parent_id) rootId = parentPost.parent_id;
         await authFetch("/api/bump-thread", { threadId: rootId });
       }
-
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
@@ -301,10 +278,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     const date = new Date(post.created_at).toLocaleDateString("ru-RU");
     const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
     const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
-    navigator.clipboard.writeText(shareText).then(() => {
-      setCopied(post.id);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    navigator.clipboard.writeText(shareText).then(() => { setCopied(post.id); setTimeout(() => setCopied(false), 2000); });
   };
 
   const handleReplyClick = (id: number) => {
@@ -361,10 +335,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const threads = posts.filter((p: any) => !p.parent_id);
   const filteredThreads = threads.filter((t: any) => {
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return (t.content || "").toLowerCase().includes(q) || (t.nickname && t.nickname.toLowerCase().includes(q));
-    }
+    if (searchQuery) { const q = searchQuery.toLowerCase(); return (t.content || "").toLowerCase().includes(q) || (t.nickname && t.nickname.toLowerCase().includes(q)); }
     return true;
   });
 
@@ -509,9 +480,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
           <div className="flex flex-col gap-4">
             {isFetching ? (
-              <div className="flex justify-center py-20">
-                <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              </div>
+              <div className="flex justify-center py-20"><div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" /></div>
             ) : filteredThreads.length === 0 ? (
               <div className="text-center text-slate-500 py-10">Пусто...</div>
             ) : activeTab === "catalog" ? (
@@ -539,6 +508,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                     <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2 mb-2 flex-wrap">
                         <span className={`font-bold ${thread.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{thread.nickname || "Аноним"}</span>
+                        <TitleBadges titles={thread.user_id ? (titlesMap[thread.user_id] || []) : []} />
                         <span className="text-xs text-slate-400">{new Date(thread.created_at).toLocaleString("ru-RU")}</span>
                         <span className="text-xs text-slate-400 ml-auto">№{thread.id} · Ответов: {replies.length}</span>
                         <button onClick={() => handleShare(thread)} className="text-slate-400 hover:text-blue-500"><I d={copied === thread.id ? P.check : P.share} className="w-4 h-4" /></button>
@@ -551,8 +521,9 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                       <div className="bg-slate-50 dark:bg-[#121d21] flex flex-col">
                         {replies.map((reply: any) => (
                           <div id={`post-${reply.id}`} key={reply.id} className="p-4 border-t border-slate-100 dark:border-slate-800 ml-4 border-l-2 border-l-blue-300 dark:border-l-blue-900 scroll-mt-20">
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <span className={`font-bold text-sm ${reply.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{reply.nickname || "Аноним"}</span>
+                              <TitleBadges titles={reply.user_id ? (titlesMap[reply.user_id] || []) : []} />
                               <span className="text-xs text-slate-400">{new Date(reply.created_at).toLocaleString("ru-RU")}</span>
                               <span className="text-xs text-slate-400 ml-auto">№{reply.id}</span>
                             </div>
