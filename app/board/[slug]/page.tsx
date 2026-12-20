@@ -5,6 +5,7 @@ import { getSupabase } from "@/lib/supabase";
 import { Turnstile } from "@marsidev/react-turnstile";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
+import TitleToast from "@/components/TitleToast";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -17,6 +18,9 @@ const TEXT_EMOJIS = [
   "(*・ω・)ﾉ", "(/・ω・)/", "(´∀｀)♡", "(*/ω＼*)", "(๑•̀ㅂ•́)و✧",
 ];
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
+
+const DAILY_NEWS =
+  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />, news: <><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>,
@@ -36,6 +40,12 @@ const P = {
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
   dots: <><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></>,
   grid: <><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></>,
+  book: <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />,
+  info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></>,
+  heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
+  copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
+  chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
 };
 
 function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; className?: string; fill?: boolean }) {
@@ -90,15 +100,20 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState<number | false>(false);
+  const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [titleStatus, setTitleStatus] = useState<string | null>(null);
 
   const formRef = useRef<HTMLDivElement>(null); const menuRef = useRef<HTMLDivElement>(null); const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const achievementAudio = useRef<HTMLAudioElement | null>(null);
 
   const setToken = (token: string | null) => { captchaTokenRef.current = token; setCaptchaToken(token); };
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme === "dark") { document.documentElement.classList.add("dark"); setIsDark(true); } else if (savedTheme === "light") { document.documentElement.classList.remove("dark"); setIsDark(false); }
-    fetchPosts(); fetchCounts();
+    fetchPosts(); fetchCounts(); checkUser();
+    achievementAudio.current = new Audio("/achievement.mp3");
     const onScroll = () => setShowScrollTop(window.scrollY > 500);
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
@@ -109,6 +124,12 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
+
+  const checkUser = async () => {
+    const supabase = getSupabase();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) setUserId(session.user.id);
+  };
 
   const fetchCounts = async () => {
     const supabase = getSupabase();
@@ -126,9 +147,61 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     setIsFetching(false);
   };
 
+  const checkTitles = async () => {
+    if (!userId) return;
+    try {
+      const res = await fetch("/api/check-titles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const result = await res.json();
+      if (result.titles && result.titles.length > 0) {
+        setNewTitles(result.titles);
+        if (achievementAudio.current) {
+          achievementAudio.current.play().catch(() => {});
+        }
+      }
+    } catch (e) {
+      console.warn("Title check failed:", e);
+    }
+  };
+
+  const installTitles = async () => {
+    if (!userId) {
+      setTitleStatus("Сначала нужно войти (создай любой пост)");
+      setTimeout(() => setTitleStatus(null), 3000);
+      return;
+    }
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text || text.trim().length < 10) {
+        setTitleStatus("Буфер пуст или слишком короткий");
+        setTimeout(() => setTitleStatus(null), 3000);
+        return;
+      }
+      const res = await fetch("/api/verify-title-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, password: text.trim() }),
+      });
+      const result = await res.json();
+      if (res.ok) {
+        setTitleStatus("✓ Титулы активированы!");
+        setTimeout(() => setTitleStatus(null), 3000);
+      } else {
+        setTitleStatus(result.error || "Неверный пароль");
+        setTimeout(() => setTitleStatus(null), 3000);
+      }
+    } catch {
+      setTitleStatus("Не удалось прочитать буфер обмена");
+      setTimeout(() => setTitleStatus(null), 3000);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setErrorMsg(null);
-    if (!content.trim()) return;
+    if (!content.trim() && !file) return setErrorMsg("Напиши текст или прикрепи файл");
     if (cooldown) return setErrorMsg("Подождите 30 секунд!");
     const token = captchaTokenRef.current;
     if (!token) { setErrorMsg("Пройдите капчу."); setFormOpen(true); return; }
@@ -151,7 +224,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     }
 
     try {
-      const response = await fetch("/api/create-post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ board_slug: params.slug, nickname: nickname.trim() || null, content: content.trim(), image_url: fileUrl, parent_id: replyTo ? replyTo.id : null, is_spoiler: isSpoiler, captchaToken: token }) });
+      const response = await fetch("/api/create-post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ board_slug: params.slug, nickname: nickname.trim() || null, content: content.trim() || null, image_url: fileUrl, parent_id: replyTo ? replyTo.id : null, is_spoiler: isSpoiler, captchaToken: token }) });
       const result = await response.json();
       if (!response.ok || result.error) {
         const codes = Array.isArray(result.codes) && result.codes.length ? ` (${result.codes.join(", ")})` : "";
@@ -165,6 +238,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
+      await checkTitles();
     } catch (err: any) { setErrorMsg("Сетевая ошибка: " + (err?.message || err)); } finally { setLoading(false); }
   };
 
@@ -252,17 +326,28 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#0b141a] text-slate-900 dark:text-slate-100 pb-24 font-sans relative">
+      {newTitles && (
+        <TitleToast
+          titles={newTitles}
+          onClose={() => setNewTitles(null)}
+        />
+      )}
+
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           <a href="/" className="shrink-0"><img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" /></a>
           <div className="flex items-center gap-2">
-            <button onClick={() => setMobileBoards(true)} className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition" aria-label="Доски"><I d={P.grid} className="w-5 h-5" /></button>
+            <button onClick={() => setMobileBoards(true)} className="lg:hidden flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-2.5 py-2 rounded-lg transition" aria-label="Разделы"><I d={P.grid} className="w-5 h-5" /><span className="hidden sm:inline">Разделы</span></button>
             <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg"><I d={P.news} className="w-4 h-4" />Новость дня</button>
             <div className="relative" ref={menuRef}>
               <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition" aria-label="Ещё"><I d={menuOpen ? P.close : P.dots} className="w-5 h-5" /></button>
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
                   <a href="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.news} className="w-4 h-4" />Лента</a>
+                  <a href="/chat" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.chat} className="w-4 h-4" />Анон-чат</a>
+                  <a href="/titles" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.trophy} className="w-4 h-4" />Титулы</a>
+                  <a href="/rules" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.book} className="w-4 h-4" />Правила Юрты</a>
+                  <a href="/guide" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.info} className="w-4 h-4" />Как пользоваться?</a>
                   <button onClick={() => { setIsNewsOpen(!isNewsOpen); setMenuOpen(false); }} className="md:hidden flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left"><I d={P.news} className="w-4 h-4" />Новость дня</button>
                   <a href="mailto:officialyurta@gmail.com" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.mail} className="w-4 h-4" />Написать админу</a>
                   <button onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left"><I d={isDark ? P.sun : P.moon} className="w-4 h-4" />{isDark ? "Светлая тема" : "Тёмная тема"}</button>
@@ -273,7 +358,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         </div>
         {isNewsOpen && (
           <div className="bg-blue-50 dark:bg-[#121d21] border-t border-blue-200 dark:border-slate-800 px-4 py-3">
-            <div className="max-w-7xl mx-auto"><h3 className="font-bold text-blue-800 dark:text-blue-400 mb-1">ОБНОВЛЕНИЕ</h3><p className="text-slate-700 dark:text-slate-300 text-sm">Добавлены новые доски. Разделы ЮГУ вынесены в отдельную группу — писать можно как раньше.</p></div>
+            <div className="max-w-7xl mx-auto"><h3 className="font-bold text-blue-800 dark:text-blue-400 mb-1">ОБНОВЛЕНИЕ</h3><p className="text-slate-700 dark:text-slate-300 text-sm">{DAILY_NEWS}</p></div>
           </div>
         )}
       </header>
@@ -282,7 +367,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileBoards(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-white dark:bg-[#1a282d] rounded-t-2xl shadow-2xl flex flex-col animate-slide-up">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800"><span className="font-bold">Доски</span><button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button></div>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800"><span className="font-bold">Разделы</span><button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button></div>
             <div className="overflow-y-auto p-3 pb-24 yurta-scroll"><Sidebar counts={counts} /></div>
           </div>
         </div>
@@ -340,8 +425,19 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                     </div>
                   )}
 
-                  <input type="text" placeholder="Твой ник (необязательно)" value={nickname} onChange={(e) => setNickname(e.target.value)} className="border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
-                  <textarea ref={textareaRef} placeholder="Текст сообщения..." value={content} onChange={(e) => setContent(e.target.value)} rows={4} className="border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 resize-none font-mono" required />
+                  <div className="flex items-center gap-2">
+                    <input type="text" placeholder="Твой ник (необязательно)" value={nickname} onChange={(e) => setNickname(e.target.value)} className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+                    <button type="button" onClick={installTitles} className="shrink-0 px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-500 to-yellow-700 text-white text-xs font-bold hover:from-yellow-600 hover:to-yellow-800 transition" title="Вставь пароль из буфера обмена">
+                      <I d={P.trophy} className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {titleStatus && (
+                    <div className={`text-xs px-3 py-1.5 rounded-lg ${titleStatus.startsWith("✓") ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400"}`}>
+                      {titleStatus}
+                    </div>
+                  )}
+
+                  <textarea ref={textareaRef} placeholder="Текст сообщения (необязательно, если есть файл)..." value={content} onChange={(e) => setContent(e.target.value)} rows={4} className="border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 resize-none font-mono" />
 
                   <div className="flex flex-wrap items-center gap-4">
                     <label className="cursor-pointer text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
@@ -374,7 +470,9 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
           <div className="flex flex-col gap-4">
             {isFetching ? (
-              <div className="text-center text-slate-500 py-10">Загрузка...</div>
+              <div className="flex justify-center py-20">
+                <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              </div>
             ) : filteredThreads.length === 0 ? (
               <div className="text-center text-slate-500 py-10">Пусто...</div>
             ) : activeTab === "catalog" ? (
