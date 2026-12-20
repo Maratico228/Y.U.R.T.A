@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { boardBySlug } from "@/lib/boards";
+import TitleBadges from "@/components/TitleBadges";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -31,7 +32,7 @@ const P = {
   vol: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" /></>,
   mute: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="22" y1="9" x2="16" y2="15" /><line x1="16" y1="9" x2="22" y2="15" /></>,
   check: <path d="M20 6 9 17l-5-5" />,
-  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
 };
 
@@ -123,33 +124,6 @@ function AudioPlayer({ url }: { url: string }) {
   );
 }
 
-// Компонент отображения титулов
-function TitleBadges({ titles }: { titles: Array<{ id: number; name: string; rarity: string; color: string; description: string }> }) {
-  if (!titles || titles.length === 0) return null;
-
-  const rarityStyles: Record<string, string> = {
-    common: "bg-gray-100 dark:bg-gray-900/50 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700",
-    rare: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700",
-    epic: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700",
-    legendary: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-300 dark:border-yellow-700",
-  };
-
-  return (
-    <div className="flex flex-wrap gap-1 ml-1">
-      {titles.map((t) => (
-        <span
-          key={t.id}
-          title={t.description}
-          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide border ${rarityStyles[t.rarity] || rarityStyles.common}`}
-        >
-          <I d={P.trophy} className="w-2.5 h-2.5" />
-          {t.name}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export default function PostPage({ params }: { params: { slug: string; postId: string } }) {
   const [isDark, setIsDark] = useState(true);
   const [post, setPost] = useState<any>(null);
@@ -186,6 +160,7 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
     const { data: postData } = await supabase.from("posts").select("*").eq("id", postId).single();
     if (postData) {
       setPost(postData);
+      // Получаем ВСЕ посты доски для рекурсивного поиска ответов
       const { data: allPosts } = await supabase.from("posts").select("*").eq("board_slug", params.slug);
       if (allPosts) {
         const allReplies: any[] = [];
@@ -199,27 +174,20 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
         allReplies.sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
         setReplies(allReplies);
 
-        // Собираем все уникальные user_id
-        const allUserIds = new Set<string>();
-        if (postData.user_id) allUserIds.add(postData.user_id);
-        allReplies.forEach((r: any) => { if (r.user_id) allUserIds.add(r.user_id); });
-
-        // Загружаем титулы для всех пользователей
-        if (allUserIds.size > 0) {
-          const { data: userTitles } = await supabase
-            .from("user_titles")
-            .select("user_id, title_id, titles(*)")
-            .in("user_id", Array.from(allUserIds))
-            .eq("is_active", true);
-
-          const map: Record<string, any[]> = {};
-          (userTitles || []).forEach((ut: any) => {
-            if (ut.titles) {
-              if (!map[ut.user_id]) map[ut.user_id] = [];
-              map[ut.user_id].push(ut.titles);
-            }
-          });
-          setTitlesMap(map);
+        // Загрузка активных титулов через API (RLS не даёт читать чужие напрямую)
+        const ids = Array.from(new Set([postData.user_id, ...allReplies.map((r: any) => r.user_id)].filter(Boolean)));
+        if (ids.length > 0) {
+          try {
+            const res = await fetch("/api/get-titles", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userIds: ids }),
+            });
+            const r = await res.json();
+            setTitlesMap(r.map || {});
+          } catch { setTitlesMap({}); }
+        } else {
+          setTitlesMap({});
         }
       }
     }
@@ -233,15 +201,14 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
     const board = post.board_slug;
     const date = new Date(post.created_at).toLocaleDateString("ru-RU");
     const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
-
     const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
-
     navigator.clipboard.writeText(shareText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   };
 
+  // Все посты в треде (root + ответы) для определения типа ссылки
   const allPostsInThread = post ? [post, ...replies] : [];
 
   const renderContent = (text: string) => {
@@ -283,9 +250,7 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
   if (!post) {
     return (
       <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-lg text-slate-500">Загрузка...</p>
-        </div>
+        <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
       </main>
     );
   }
@@ -331,6 +296,7 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
       </header>
 
       <div className="max-w-4xl mx-auto px-2 sm:px-4 py-5">
+        {/* Главный пост */}
         <article className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="p-4 sm:p-6">
             <div className="flex items-center gap-2 text-sm text-slate-500 mb-3 flex-wrap">
@@ -363,6 +329,7 @@ export default function PostPage({ params }: { params: { slug: string; postId: s
           </div>
         </article>
 
+        {/* Все ответы в треде */}
         {replies.length > 0 && (
           <div className="mt-6">
             <h2 className="text-lg font-bold mb-4 text-slate-700 dark:text-slate-300">Ответы ({replies.length})</h2>
