@@ -20,7 +20,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
+  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -28,7 +28,6 @@ const P = {
   mail: <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
-  burger: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
   search: <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>,
   attach: <><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>,
@@ -50,8 +49,6 @@ const P = {
   grid: <><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></>,
   book: <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />,
   info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></>,
-  heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
-  copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
   trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
 };
@@ -117,7 +114,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const setToken = (token: string | null) => { captchaTokenRef.current = token; setCaptchaToken(token); };
 
-  // Универсальный fetch с токеном (userId НЕ в теле — сервер берёт из сессии)
+  // === БЕЗОПАСНЫЙ FETCH С ТОКЕНОМ ===
   const authFetch = async (url: string, body: any = {}) => {
     const supabase = getSupabase();
     const { data: { session } } = await supabase.auth.getSession();
@@ -130,6 +127,12 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       },
       body: JSON.stringify(body),
     });
+  };
+
+  // === ТОЛЬКО ЧТЕНИЕ через клиент (RLS разрешает) ===
+  const safeSelect = async (table: string, query: any) => {
+    const supabase = getSupabase();
+    return supabase.from(table).select(query);
   };
 
   useEffect(() => {
@@ -155,8 +158,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   };
 
   const fetchCounts = async () => {
-    const supabase = getSupabase();
-    const { data } = await supabase.from("posts").select("board_slug");
+    const { data } = await safeSelect("posts", "board_slug");
     if (data) { const obj: Record<string, number> = {}; data.forEach((p: any) => { obj[p.board_slug] = (obj[p.board_slug] || 0) + 1; }); setCounts(obj); }
   };
 
@@ -164,8 +166,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const fetchPosts = async () => {
     setIsFetching(true);
-    const supabase = getSupabase();
-    const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
+    const { data } = await safeSelect("posts", "*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
     if (data) setPosts(data);
     setIsFetching(false);
   };
@@ -223,8 +224,8 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
     setLoading(true);
     const supabase = getSupabase();
-    try { const { data: { session } } = await supabase.auth.getSession(); if (!session) await supabase.auth.signInAnonymously({ options: { captchaToken: token } }); } catch (err) { console.warn("anon auth skip:", err); }
 
+    // === ЗАГРУЗКА ФАЙЛА (через клиент, RLS разрешает insert в storage) ===
     let fileUrl: string | null = null;
     if (file) {
       const isVideo = file.type.startsWith("video/"); const isImage = file.type.startsWith("image/"); const isAudio = file.type.startsWith("audio/");
@@ -238,18 +239,51 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       const { data: urlData } = supabase.storage.from("images").getPublicUrl(safeFileName); fileUrl = urlData.publicUrl;
     }
 
+    // === СОЗДАНИЕ ПОСТА ЧЕРЕЗ API (не напрямую!) ===
     try {
-      const response = await fetch("/api/create-post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ board_slug: params.slug, nickname: nickname.trim() || null, content: content.trim() || null, image_url: fileUrl, parent_id: replyTo ? replyTo.id : null, is_spoiler: isSpoiler, captchaToken: token }) });
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+      const response = await fetch("/api/create-post", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          board_slug: params.slug,
+          nickname: nickname.trim() || null,
+          content: content.trim() || null,
+          image_url: fileUrl,
+          parent_id: replyTo ? replyTo.id : null,
+          is_spoiler: isSpoiler,
+          captchaToken: token,
+        }),
+      });
       const result = await response.json();
+
       if (!response.ok || result.error) {
         const codes = Array.isArray(result.codes) && result.codes.length ? ` (${result.codes.join(", ")})` : "";
-        setErrorMsg((result.error || "Ошибка отправки") + codes); setLoading(false); setToken(null); if (turnstileRef.current) turnstileRef.current.reset(); return;
+        setErrorMsg((result.error || "Ошибка отправки") + codes);
+        setLoading(false); setToken(null);
+        if (turnstileRef.current) turnstileRef.current.reset();
+        return;
       }
+
+      // Сохраняем новый токен сессии (если сервер создал анонимную сессию)
+      if (result.sessionToken) {
+        await supabase.auth.setSession({
+          access_token: result.sessionToken,
+          refresh_token: "",
+        });
+      }
+
+      // === БАМП ТРЕДА ЧЕРЕЗ API (не напрямую!) ===
       if (replyTo) {
-        const parentPost = posts.find((p: any) => p.id === replyTo.id); let rootId = replyTo.id;
+        const parentPost = posts.find((p: any) => p.id === replyTo.id);
+        let rootId = replyTo.id;
         if (parentPost && parentPost.parent_id) rootId = parentPost.parent_id;
-        await supabase.from("posts").update({ bumped_at: new Date().toISOString() }).eq("id", rootId);
+        await authFetch("/api/bump-thread", { threadId: rootId });
       }
+
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
