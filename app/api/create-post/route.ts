@@ -53,39 +53,44 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Капча не пройдена", codes: verifyData["error-codes"] || [] }, { status: 403 });
     }
 
-    // === КЛЮЧЕВОЙ МОМЕНТ: получаем user_id из сессии ===
-    const supabase = createClient(
+    // === ПОЛУЧЕНИЕ USER_ID ===
+    // 1. Берём токен из заголовка (если клиент передал)
+    const authHeader = request.headers.get("authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+
+    // 2. Создаём публичный клиент для auth операций
+    const publicClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
 
     let userId: string | null = null;
-    try {
-      const { data: { user }, error: authErr } = await supabase.auth.getUser();
-      if (authErr) {
-        console.warn("[create-post] auth error:", authErr.message);
-      } else if (user) {
+
+    if (token) {
+      // Пытаемся получить пользователя по токену
+      const { data: { user }, error } = await publicClient.auth.getUser(token);
+      if (!error && user) {
         userId = user.id;
       }
-    } catch (e) {
-      console.warn("[create-post] getUser failed:", e);
     }
 
-    // Если user_id нет — создаём анонимную сессию
+    // 3. Если пользователя нет — создаём анонимную сессию
     if (!userId) {
-      try {
-        const { data: { user }, error } = await supabase.auth.signInAnonymously({
-          options: { captchaToken }
-        });
-        if (!error && user) {
-          userId = user.id;
-        }
-      } catch (e) {
-        console.warn("[create-post] signInAnonymously failed:", e);
+      const { data: { user }, error } = await publicClient.auth.signInAnonymously({
+        options: { captchaToken }
+      });
+      if (!error && user) {
+        userId = user.id;
       }
     }
 
     console.log("[create-post] userId:", userId);
+
+    // 4. Вставляем пост через service_role (обходит RLS)
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
     const now = new Date().toISOString();
     const { data, error } = await supabase
@@ -108,7 +113,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ошибка базы данных: " + error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, data });
+    // Возвращаем токен сессии клиенту (если создали новую сессию)
+    const { data: { session } } = await publicClient.auth.getSession();
+
+    return NextResponse.json({ 
+      success: true, 
+      data,
+      sessionToken: session?.access_token || null
+    });
   } catch (e: any) {
     console.error("[create-post] crash:", e);
     return NextResponse.json({ error: e?.message || "Внутренняя ошибка сервера" }, { status: 500 });
