@@ -20,7 +20,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.;
+  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -129,12 +129,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     });
   };
 
-  // === ТОЛЬКО ЧТЕНИЕ через клиент (RLS разрешает) ===
-const safeSelect = (table: string, query: any) => {
-  const supabase = getSupabase();
-  return supabase.from(table).select(query);
-};
-
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme === "dark") { document.documentElement.classList.add("dark"); setIsDark(true); } else if (savedTheme === "light") { document.documentElement.classList.remove("dark"); setIsDark(false); }
@@ -158,7 +152,8 @@ const safeSelect = (table: string, query: any) => {
   };
 
   const fetchCounts = async () => {
-    const { data } = await safeSelect("posts", "board_slug");
+    const supabase = getSupabase();
+    const { data } = await supabase.from("posts").select("board_slug");
     if (data) { const obj: Record<string, number> = {}; data.forEach((p: any) => { obj[p.board_slug] = (obj[p.board_slug] || 0) + 1; }); setCounts(obj); }
   };
 
@@ -166,7 +161,8 @@ const safeSelect = (table: string, query: any) => {
 
   const fetchPosts = async () => {
     setIsFetching(true);
-    const { data } = await safeSelect("posts", "*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
+    const supabase = getSupabase();
+    const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
     if (data) setPosts(data);
     setIsFetching(false);
   };
@@ -225,7 +221,6 @@ const safeSelect = (table: string, query: any) => {
     setLoading(true);
     const supabase = getSupabase();
 
-    // === ЗАГРУЗКА ФАЙЛА (через клиент, RLS разрешает insert в storage) ===
     let fileUrl: string | null = null;
     if (file) {
       const isVideo = file.type.startsWith("video/"); const isImage = file.type.startsWith("image/"); const isAudio = file.type.startsWith("audio/");
@@ -239,7 +234,6 @@ const safeSelect = (table: string, query: any) => {
       const { data: urlData } = supabase.storage.from("images").getPublicUrl(safeFileName); fileUrl = urlData.publicUrl;
     }
 
-    // === СОЗДАНИЕ ПОСТА ЧЕРЕЗ API (не напрямую!) ===
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -268,7 +262,6 @@ const safeSelect = (table: string, query: any) => {
         return;
       }
 
-      // Сохраняем новый токен сессии (если сервер создал анонимную сессию)
       if (result.sessionToken) {
         await supabase.auth.setSession({
           access_token: result.sessionToken,
@@ -276,7 +269,6 @@ const safeSelect = (table: string, query: any) => {
         });
       }
 
-      // === БАМП ТРЕДА ЧЕРЕЗ API (не напрямую!) ===
       if (replyTo) {
         const parentPost = posts.find((p: any) => p.id === replyTo.id);
         let rootId = replyTo.id;
