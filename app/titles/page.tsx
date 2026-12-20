@@ -45,7 +45,6 @@ export default function TitlesPage() {
     checkAuth();
   }, []);
 
-  // Универсальный fetch с токеном в заголовке (userId НЕ передаётся в теле)
   const authFetch = async (url: string, body: any = {}) => {
     const supabase = getSupabase();
     const { data: { session } } = await supabase.auth.getSession();
@@ -60,6 +59,17 @@ export default function TitlesPage() {
     });
   };
 
+  const loadTitles = async (uid: string) => {
+    const supabase = getSupabase();
+    const { data: titles } = await supabase.from("titles").select("*").order("id");
+    setAllTitles(titles || []);
+    const { data: owned } = await supabase
+      .from("user_titles")
+      .select("title_id, is_active, titles(*)")
+      .eq("user_id", uid);
+    setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
+  };
+
   const checkAuth = async () => {
     try {
       const supabase = getSupabase();
@@ -69,17 +79,11 @@ export default function TitlesPage() {
       const uid = session.user.id;
       setUserId(uid);
 
+      // Восстанавливаем пароль из localStorage (если есть)
       const savedPwd = localStorage.getItem(`title_pwd_${uid}`);
       if (savedPwd) setPassword(savedPwd);
 
-      const { data: titles } = await supabase.from("titles").select("*").order("id");
-      setAllTitles(titles || []);
-
-      const { data: owned } = await supabase
-        .from("user_titles")
-        .select("title_id, is_active, titles(*)")
-        .eq("user_id", uid);
-      setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
+      await loadTitles(uid);
     } catch (e) {
       console.error("checkAuth error:", e);
     } finally {
@@ -91,27 +95,35 @@ export default function TitlesPage() {
     if (!userId) return;
     setGenerating(true);
     setError(null);
+    setVerifyStatus(null);
     try {
       const res = await authFetch("/api/generate-title-password", {});
       const result = await res.json();
       if (!res.ok) {
-        setError(result.error || "Ошибка генерации");
+        // Если пароль уже есть — не ошибка, просто показываем подсказку
+        if (res.status === 400) {
+          setVerifyStatus("Пароль уже существует. Используй поле «Активация» ниже.");
+        } else {
+          setError(result.error || "Ошибка генерации");
+        }
       } else {
         const pwd = result.password;
         setPassword(pwd);
         localStorage.setItem(`title_pwd_${userId}`, pwd);
+        setVerifyStatus("✓ Пароль сгенерирован! Сохрани его.");
       }
     } catch {
       setError("Сетевая ошибка");
     } finally {
       setGenerating(false);
+      setTimeout(() => setVerifyStatus(null), 4000);
     }
   };
 
   const copyPassword = () => {
     if (!password) return;
     navigator.clipboard.writeText(password).then(() => {
-      setVerifyStatus("✓ Скопировано в буфер!");
+      setVerifyStatus("✓ Скопировано!");
       setTimeout(() => setVerifyStatus(null), 2000);
     });
   };
@@ -124,22 +136,15 @@ export default function TitlesPage() {
       const res = await authFetch("/api/verify-title-password", { password: passwordInput.trim() });
       const result = await res.json();
       if (res.ok) {
-        // Пароль верный → запускаем начисление титулов
         const res2 = await authFetch("/api/check-titles", {});
         const result2 = await res2.json();
         const newCount = result2.titles?.length || 0;
 
-        const supabase = getSupabase();
-        const { data: owned } = await supabase
-          .from("user_titles")
-          .select("title_id, is_active, titles(*)")
-          .eq("user_id", userId);
-        setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
-
+        await loadTitles(userId);
         setPasswordInput("");
         setVerifyStatus(newCount > 0
           ? `✓ Пароль верный! Получено новых титулов: ${newCount}`
-          : "✓ Пароль верный! Новых титулов пока нет — продолжай писать.");
+          : "✓ Пароль верный! Новых титулов пока нет.");
       } else {
         setVerifyStatus(result.error || "Неверный пароль");
       }
@@ -147,7 +152,7 @@ export default function TitlesPage() {
       setVerifyStatus("Сетевая ошибка");
     } finally {
       setVerifying(false);
-      setTimeout(() => setVerifyStatus(null), 4000);
+      setTimeout(() => setVerifyStatus(null), 5000);
     }
   };
 
@@ -164,8 +169,7 @@ export default function TitlesPage() {
       return;
     }
     await supabase.from("user_titles").update({ is_active: newActive }).eq("user_id", userId).eq("title_id", titleId);
-    const { data: owned } = await supabase.from("user_titles").select("title_id, is_active, titles(*)").eq("user_id", userId);
-    setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
+    await loadTitles(userId);
   };
 
   const rarityColors = {
@@ -180,7 +184,7 @@ export default function TitlesPage() {
     { icon: IC.pen, title: "Пиши посты и ответы", text: "Титулы начисляются автоматически за активность: первый пост, 10 ответов, ночной пост, аудио, картинка и т.д." },
     { icon: IC.check, title: "Активируй титулы паролем", text: "Вернись сюда, вставь пароль в поле «Проверить пароль» и нажми Проверить. Сервер сверит его с твоим аккаунтом и выдаст новые титулы." },
     { icon: IC.trophy, title: "Выбери до 3 активных", text: "Из полученных титулов можно показать рядом с ником максимум 3. Жми «Активировать» / «Деактивировать» на карточках." },
-    { icon: IC.shield, title: "Быстрая активация при постинге", text: "В форме создания поста есть кнопка с кубком. Скопируй пароль в буфер и нажми её — титулы установятся без перехода сюда." },
+    { icon: IC.shield, title: "Быстрая активация при постинге", text: "В форме создания поста есть кнопка с кубком 🏆. Скопируй пароль в буфер и нажми её — титулы установятся без перехода сюда." },
   ];
 
   if (loading) {
@@ -249,74 +253,95 @@ export default function TitlesPage() {
             <p className="text-lg text-slate-500 mb-4">Нужно войти, чтобы получить титулы</p>
             <a href="/" className="inline-block px-6 py-3 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-bold transition">На главную</a>
           </div>
-        ) : !password ? (
-          /* ===== ЭКРАН 1: ГЕНЕРАЦИЯ ===== */
-          <div className="max-w-md mx-auto text-center">
-            <h1 className="text-3xl font-black mb-4">Получи свой пароль</h1>
-            <p className="text-slate-500 dark:text-slate-400 mb-8">
-              Пароль нужен для активации титулов. Он генерируется один раз и не восстанавливается.
-            </p>
-            <button
-              onClick={generatePassword}
-              disabled={generating}
-              className="px-6 py-3 bg-blue-700 hover:bg-blue-600 disabled:bg-slate-400 text-white rounded-lg font-bold transition"
-            >
-              {generating ? "Генерация..." : "Сгенерировать пароль"}
-            </button>
-            {error && <p className="text-red-500 mt-4">{error}</p>}
-          </div>
         ) : (
-          /* ===== ЭКРАН 2: ПАРОЛЬ + ПОЛЕ + ПРОГРЕСС + ТИТУЛЫ ===== */
           <div>
-            <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-8">
-              <h2 className="text-xl font-bold mb-2">Твой пароль</h2>
+            {/* ===== БЛОК 1: ГЕНЕРАЦИЯ ПАРОЛЯ ===== */}
+            <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-6">
+              <h2 className="text-xl font-bold mb-2 flex items-center gap-2">
+                <Icon d={IC.key} className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                Новый пароль
+              </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                Сохрани его! Он нужен для активации титулов.
+                {password
+                  ? "Пароль уже сгенерирован. Повторная генерация не нужна."
+                  : "Пароль создаётся один раз и не восстанавливается. Сохрани его!"}
               </p>
-              <div className="flex items-center gap-2 mb-4">
-                <code className="flex-1 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-lg font-mono text-sm break-all select-all">
-                  {password}
-                </code>
-                <button
-                  onClick={copyPassword}
-                  className="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-bold text-sm transition flex items-center gap-1.5"
-                >
-                  <Icon d={IC.copy} className="w-4 h-4" /> Копировать
-                </button>
-              </div>
 
-              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
-                <h3 className="text-sm font-bold mb-2">Проверить пароль</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                  Вставь пароль из буфера, чтобы активировать титулы.
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") verifyPassword(); }}
-                    placeholder="Вставь пароль сюда..."
-                    className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
-                  />
+              {password ? (
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-lg font-mono text-sm break-all select-all">
+                    {password}
+                  </code>
                   <button
-                    onClick={verifyPassword}
-                    disabled={!passwordInput.trim() || verifying}
-                    className="px-4 py-2 bg-green-700 hover:bg-green-600 disabled:bg-slate-400 text-white rounded-lg font-bold text-sm transition"
+                    onClick={copyPassword}
+                    className="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-bold text-sm transition flex items-center gap-1.5"
                   >
-                    {verifying ? "..." : "Проверить"}
+                    <Icon d={IC.copy} className="w-4 h-4" /> Копировать
                   </button>
                 </div>
-                {verifyStatus && (
-                  <p className={`text-xs mt-2 ${verifyStatus.startsWith("✓") ? "text-green-600" : "text-red-500"}`}>
-                    {verifyStatus}
-                  </p>
-                )}
+              ) : (
+                <button
+                  onClick={generatePassword}
+                  disabled={generating}
+                  className="px-6 py-3 bg-blue-700 hover:bg-blue-600 disabled:bg-slate-400 text-white rounded-lg font-bold transition"
+                >
+                  {generating ? "Генерация..." : "Сгенерировать пароль"}
+                </button>
+              )}
+            </div>
+
+            {/* ===== БЛОК 2: ВВОД ПАРОЛЯ / АКТИВАЦИЯ ===== */}
+            <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-6">
+              <h2 className="text-xl font-bold mb-2 flex items-center gap-2">
+                <Icon d={IC.check} className="w-5 h-5 text-green-600 dark:text-green-400" />
+                Активация титулов
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+                Вставь свой пароль и нажми «Проверить». Сервер сверит его с твоим аккаунтом и выдаст все заработанные титулы.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") verifyPassword(); }}
+                  placeholder="Вставь пароль сюда..."
+                  className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                />
+                <button
+                  onClick={verifyPassword}
+                  disabled={!passwordInput.trim() || verifying}
+                  className="px-5 py-2 bg-green-700 hover:bg-green-600 disabled:bg-slate-400 text-white rounded-lg font-bold text-sm transition"
+                >
+                  {verifying ? "..." : "Проверить"}
+                </button>
               </div>
             </div>
 
+            {/* ===== СТАТУС / ОШИБКИ ===== */}
+            {verifyStatus && (
+              <div className={`rounded-lg p-3 mb-6 text-sm font-medium ${
+                verifyStatus.startsWith("✓")
+                  ? "bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-800 text-green-700 dark:text-green-400"
+                  : verifyStatus.includes("Неверный") || verifyStatus.includes("Ошибка")
+                    ? "bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400"
+                    : "bg-blue-100 dark:bg-blue-900/30 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-400"
+              }`}>
+                {verifyStatus}
+              </div>
+            )}
+            {error && (
+              <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400 rounded-lg p-3 mb-6 text-sm">
+                {error}
+              </div>
+            )}
+
+            {/* ===== ПРОГРЕСС ===== */}
             <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-8">
-              <h2 className="text-xl font-bold mb-4">Твой прогресс</h2>
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <Icon d={IC.trophy} className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
+                Твой прогресс
+              </h2>
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-slate-600 dark:text-slate-400">Получено титулов</span>
@@ -334,12 +359,7 @@ export default function TitlesPage() {
               </div>
             </div>
 
-            {error && (
-              <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400 rounded-lg p-3 mb-4 text-sm">
-                {error}
-              </div>
-            )}
-
+            {/* ===== ПОЛУЧЕННЫЕ ТИТУЛЫ ===== */}
             <h2 className="text-2xl font-black mb-4">Полученные титулы ({ownedTitles.length})</h2>
             {ownedTitles.length === 0 ? (
               <p className="text-slate-500 dark:text-slate-400 mb-8">Пока нет титулов. Пиши посты и ответы!</p>
@@ -370,6 +390,7 @@ export default function TitlesPage() {
               </div>
             )}
 
+            {/* ===== ВСЕ ТИТУЛЫ ===== */}
             <h2 className="text-2xl font-black mb-4">Все титулы</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {allTitles.map((t: any) => {
