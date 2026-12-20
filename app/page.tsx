@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
+import TitleToast from "@/components/TitleToast";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -18,7 +19,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Добавлены новые доски: признания, геймдев, ретро, визуальные новеллы, железо, наука, еда, путешествия и другие. Разделы ЮГУ вынесены в отдельную группу в боковой панели — писать туда можно как раньше.";
+  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -144,9 +145,10 @@ export default function Home() {
   const [expandedReplies, setExpandedReplies] = useState<Record<number, boolean>>({});
   const [mobileBoards, setMobileBoards] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const achievementAudio = useRef<HTMLAudioElement | null>(null);
 
-  // Flat list всех постов + map postId → rootId
   const allPosts = posts.flatMap((root: any) => [root, ...root.replies]);
   const postToRootMap: Record<number, number> = {};
   posts.forEach((root: any) => {
@@ -160,6 +162,7 @@ export default function Home() {
     else { document.documentElement.classList.remove("dark"); setIsDark(false); }
     fetchGlobalFeed();
     fetchCounts();
+    achievementAudio.current = new Audio("/achievement.mp3");
   }, []);
 
   useEffect(() => {
@@ -277,6 +280,13 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans">
+      {newTitles && (
+        <TitleToast
+          titles={newTitles}
+          onClose={() => setNewTitles(null)}
+        />
+      )}
+
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           <a href="/" className="flex items-center gap-2 shrink-0">
@@ -287,8 +297,9 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <button onClick={() => setMobileBoards(true)}
               className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
-              aria-label="Доски">
+              aria-label="Разделы">
               <I d={P.grid} className="w-5 h-5" />
+              <span className="hidden sm:inline ml-1">Разделы</span>
             </button>
 
             <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg">
@@ -308,6 +319,18 @@ export default function Home() {
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
                   <a href="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.news} className="w-4 h-4" />Лента</a>
+                  <a href="/chat" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                    </svg>
+                    Анон-чат
+                  </a>
+                  <a href="/titles" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                    </svg>
+                    Титулы
+                  </a>
                   <button onClick={() => { setIsNewsOpen(!isNewsOpen); setMenuOpen(false); }} className="md:hidden flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left"><I d={P.news} className="w-4 h-4" />Новость дня</button>
                   <a href="mailto:officialyurta@gmail.com" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.mail} className="w-4 h-4" />Написать админу</a>
                   <button onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left">
@@ -334,7 +357,7 @@ export default function Home() {
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileBoards(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-white dark:bg-[#1a282d] rounded-t-2xl shadow-2xl flex flex-col animate-slide-up">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-              <span className="font-bold">Доски</span>
+              <span className="font-bold">Разделы</span>
               <button onClick={() => setMobileBoards(false)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.close} className="w-5 h-5" /></button>
             </div>
             <div className="overflow-y-auto p-3 pb-24 yurta-scroll">
@@ -357,7 +380,10 @@ export default function Home() {
         <section className="min-w-0 flex flex-col gap-4">
           {posts.length === 0 ? (
             <div className="text-center py-20 text-slate-500 bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800">
-              Пока пусто. Создайте первый тред.
+              <div className="flex justify-center mb-4">
+                <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              </div>
+              <p>Загрузка...</p>
             </div>
           ) : posts.map((post: any) => {
             const isExp = expandedReplies[post.id];
