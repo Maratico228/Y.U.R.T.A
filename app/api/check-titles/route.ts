@@ -12,14 +12,26 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
     const { data: { user }, error: authErr } = await supabase.auth.getUser(token);
-    if (authErr || !user) return NextResponse.json({ error: "Невалидная сессия" }, { status: 401 });
+    if (authErr || !user) {
+      console.error("[check-titles] auth error:", authErr);
+      return NextResponse.json({ error: "Невалидная сессия" }, { status: 401 });
+    }
 
     const userId = user.id;
+    console.log("[check-titles] userId:", userId);
 
-    const { data: posts } = await supabase
+    // Получаем все посты пользователя
+    const { data: posts, error: postsErr } = await supabase
       .from("posts")
       .select("id, parent_id, board_slug, image_url, content, created_at")
       .eq("user_id", userId);
+
+    if (postsErr) {
+      console.error("[check-titles] posts error:", postsErr);
+      return NextResponse.json({ error: "Ошибка загрузки постов" }, { status: 500 });
+    }
+
+    console.log("[check-titles] posts count:", posts?.length || 0);
 
     if (!posts || posts.length === 0) {
       return NextResponse.json({ titles: [] });
@@ -46,6 +58,8 @@ export async function POST(request: Request) {
       long_post: hasLongPost ? 1 : 0,
     };
 
+    console.log("[check-titles] stats:", stats);
+
     const { data: owned } = await supabase
       .from("user_titles")
       .select("title_id")
@@ -55,18 +69,28 @@ export async function POST(request: Request) {
     const { data: allTitles } = await supabase.from("titles").select("*");
     if (!allTitles) return NextResponse.json({ titles: [] });
 
-    const toAward = allTitles.filter((t: any) =>
-      !ownedIds.has(t.id) && stats[t.condition_type as keyof typeof stats] >= t.condition_value
-    );
+    console.log("[check-titles] allTitles count:", allTitles.length);
+
+    const toAward = allTitles.filter((t: any) => {
+      const conditionMet = stats[t.condition_type as keyof typeof stats] >= t.condition_value;
+      console.log(`[check-titles] title ${t.name}: ${t.condition_type}=${stats[t.condition_type as keyof typeof stats]} >= ${t.condition_value} = ${conditionMet}`);
+      return !ownedIds.has(t.id) && conditionMet;
+    });
+
+    console.log("[check-titles] toAward count:", toAward.length);
 
     if (toAward.length > 0) {
-      await supabase.from("user_titles").insert(
+      const { error: insertErr } = await supabase.from("user_titles").insert(
         toAward.map((t: any) => ({ user_id: userId, title_id: t.id }))
       );
+      if (insertErr) {
+        console.error("[check-titles] insert error:", insertErr);
+      }
     }
 
     return NextResponse.json({ titles: toAward });
   } catch (e: any) {
+    console.error("[check-titles] crash:", e);
     return NextResponse.json({ error: e?.message || "Ошибка" }, { status: 500 });
   }
 }
