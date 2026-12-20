@@ -1,10 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { scryptSync, timingSafeEqual } from "crypto";
+import { createHash, scryptSync, timingSafeEqual } from "crypto";
 
-// Rate-limit: Map<userId, {count, resetAt}>
 const attempts = new Map<string, { count: number; resetAt: number }>();
-const WINDOW_MS = 60_000; // 1 минута
+const WINDOW_MS = 60_000;
 const MAX_ATTEMPTS = 10;
 
 export async function POST(request: Request) {
@@ -36,7 +35,6 @@ export async function POST(request: Request) {
     const { password } = body;
     if (!password) return NextResponse.json({ error: "Нет пароля" }, { status: 400 });
 
-    // 3. Ищем запись по userId из токена
     const { data } = await supabase
       .from("title_passwords")
       .select("password_hash")
@@ -47,10 +45,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Пароль не задан" }, { status: 404 });
     }
 
-    // 4. Сравниваем через scrypt + timingSafeEqual (защита от timing-атаки)
-    const [salt, storedHash] = data.password_hash.split(":");
-    const testHash = scryptSync(password, salt, 64);
-    const ok = timingSafeEqual(testHash, Buffer.from(storedHash, "hex"));
+    const stored = data.password_hash;
+    let ok = false;
+
+    // Проверяем, какой формат хеша в БД
+    if (stored.includes(":")) {
+      // НОВЫЙ формат: salt:hash (scrypt)
+      const [salt, storedHash] = stored.split(":");
+      const testHash = scryptSync(password, salt, 64);
+      ok = timingSafeEqual(testHash, Buffer.from(storedHash, "hex"));
+    } else {
+      // СТАРЫЙ формат: просто sha256
+      const testHash = createHash("sha256").update(password).digest("hex");
+      ok = testHash === stored;
+    }
 
     if (!ok) {
       return NextResponse.json({ error: "Неверный пароль" }, { status: 403 });
