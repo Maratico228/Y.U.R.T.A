@@ -117,6 +117,21 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const setToken = (token: string | null) => { captchaTokenRef.current = token; setCaptchaToken(token); };
 
+  // Универсальный fetch с токеном (userId НЕ в теле — сервер берёт из сессии)
+  const authFetch = async (url: string, body: any = {}) => {
+    const supabase = getSupabase();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("Нет сессии");
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  };
+
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme === "dark") { document.documentElement.classList.add("dark"); setIsDark(true); } else if (savedTheme === "light") { document.documentElement.classList.remove("dark"); setIsDark(false); }
@@ -156,19 +171,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   };
 
   const checkTitles = async () => {
-    if (!userId) return;
     try {
-      const res = await fetch("/api/check-titles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-      });
+      const res = await authFetch("/api/check-titles", {});
+      if (!res.ok) return;
       const result = await res.json();
       if (result.titles && result.titles.length > 0) {
         setNewTitles(result.titles);
-        if (achievementAudio.current) {
-          achievementAudio.current.play().catch(() => {});
-        }
+        if (achievementAudio.current) achievementAudio.current.play().catch(() => {});
       }
     } catch (e) {
       console.warn("Title check failed:", e);
@@ -176,11 +185,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   };
 
   const installTitles = async () => {
-    if (!userId) {
-      setTitleStatus("Сначала нужно войти (создай любой пост)");
-      setTimeout(() => setTitleStatus(null), 3000);
-      return;
-    }
     try {
       const text = await navigator.clipboard.readText();
       if (!text || text.trim().length < 10) {
@@ -188,23 +192,26 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         setTimeout(() => setTitleStatus(null), 3000);
         return;
       }
-      const res = await fetch("/api/verify-title-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, password: text.trim() }),
-      });
+      const res = await authFetch("/api/verify-title-password", { password: text.trim() });
       const result = await res.json();
       if (res.ok) {
-        setTitleStatus("✓ Титулы активированы!");
-        setTimeout(() => setTitleStatus(null), 3000);
+        const res2 = await authFetch("/api/check-titles", {});
+        const result2 = await res2.json();
+        const n = result2.titles?.length || 0;
+        setTitleStatus(n > 0 ? `✓ Титулы активированы! Новых: ${n}` : "✓ Пароль верный. Новых титулов пока нет.");
+        if (n > 0 && result2.titles) {
+          setNewTitles(result2.titles);
+          if (achievementAudio.current) achievementAudio.current.play().catch(() => {});
+        }
+      } else if (res.status === 401) {
+        setTitleStatus("Нет сессии — сначала создай любой пост");
       } else {
         setTitleStatus(result.error || "Неверный пароль");
-        setTimeout(() => setTitleStatus(null), 3000);
       }
-    } catch {
-      setTitleStatus("Не удалось прочитать буфер обмена");
-      setTimeout(() => setTitleStatus(null), 3000);
+    } catch (e: any) {
+      setTitleStatus(e?.message === "Нет сессии" ? "Нет сессии — сначала создай любой пост" : "Не удалось прочитать буфер обмена");
     }
+    setTimeout(() => setTitleStatus(null), 3500);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -337,12 +344,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#0b141a] text-slate-900 dark:text-slate-100 pb-24 font-sans relative">
-      {newTitles && (
-        <TitleToast
-          titles={newTitles}
-          onClose={() => setNewTitles(null)}
-        />
-      )}
+      {newTitles && <TitleToast titles={newTitles} onClose={() => setNewTitles(null)} />}
 
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
