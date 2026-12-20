@@ -27,6 +27,9 @@ export default function TitlesPage() {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
       setUserId(session.user.id);
+      // Восстанавливаем пароль из localStorage
+      const savedPwd = localStorage.getItem(`title_pwd_${session.user.id}`);
+      if (savedPwd) setPassword(savedPwd);
       await fetchTitles(session.user.id);
     } else {
       setLoading(false);
@@ -43,12 +46,6 @@ export default function TitlesPage() {
       .select("title_id, is_active, titles(*)")
       .eq("user_id", uid);
     setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
-
-    const { data: pwd } = await supabase
-      .from("title_passwords")
-      .select("id")
-      .eq("user_id", uid)
-      .single();
 
     setLoading(false);
   };
@@ -68,6 +65,8 @@ export default function TitlesPage() {
         setError(result.error || "Ошибка");
       } else {
         setPassword(result.password);
+        // Сохраняем пароль в localStorage
+        localStorage.setItem(`title_pwd_${userId}`, result.password);
       }
     } catch {
       setError("Сетевая ошибка");
@@ -79,7 +78,8 @@ export default function TitlesPage() {
   const copyPassword = () => {
     if (password) {
       navigator.clipboard.writeText(password);
-      alert("Пароль скопирован! Сохрани его в безопасном месте.");
+      setVerifyStatus("✓ Скопировано!");
+      setTimeout(() => setVerifyStatus(null), 2000);
     }
   };
 
@@ -149,11 +149,11 @@ export default function TitlesPage() {
     <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans pb-20">
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-4xl mx-auto flex items-center justify-between px-3 sm:px-4 py-2.5">
-          <div className="flex items-center gap-2">
+          <a href="/" className="flex items-center gap-2">
             <img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" />
             <span className="font-black uppercase tracking-wider">Титулы</span>
-          </div>
-          <a href="/chat" className="text-sm font-bold text-blue-700 dark:text-blue-400 hover:underline">Анон-чат →</a>
+          </a>
+          <a href="/" className="text-sm font-bold text-blue-700 dark:text-blue-400 hover:underline">← На главную</a>
         </div>
       </header>
 
@@ -166,6 +166,7 @@ export default function TitlesPage() {
             </a>
           </div>
         ) : !password ? (
+          /* Экран генерации пароля */
           <div className="max-w-md mx-auto text-center">
             <h1 className="text-3xl font-black mb-4">Получи свой пароль</h1>
             <p className="text-slate-500 dark:text-slate-400 mb-8">
@@ -181,6 +182,7 @@ export default function TitlesPage() {
             {error && <p className="text-red-500 mt-4">{error}</p>}
           </div>
         ) : (
+          /* Основной экран: пароль + проверка + прогресс + титулы */
           <div>
             {/* Пароль и проверка */}
             <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-8">
@@ -202,11 +204,15 @@ export default function TitlesPage() {
 
               <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
                 <h3 className="text-sm font-bold mb-2">Проверить пароль</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+                  Вставь пароль из буфера обмена, чтобы активировать титулы.
+                </p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") verifyPassword(); }}
                     placeholder="Вставь пароль сюда..."
                     className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
                   />
@@ -245,6 +251,12 @@ export default function TitlesPage() {
                 Активных титулов: <span className="font-bold text-blue-600 dark:text-blue-400">{ownedTitles.filter(t => t.is_active).length} / 3</span>
               </div>
             </div>
+
+            {error && (
+              <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400 rounded-lg p-3 mb-4 text-sm">
+                {error}
+              </div>
+            )}
 
             {/* Полученные титулы */}
             <h2 className="text-2xl font-black mb-4">Полученные титулы ({ownedTitles.length})</h2>
