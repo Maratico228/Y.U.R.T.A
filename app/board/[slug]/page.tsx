@@ -20,23 +20,31 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
+  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
 
 const P = {
-  plus: <path d="M12 5v14M5 12h14" />, news: <><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  news: <><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>,
   mail: <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
-  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />, burger: <path d="M4 6h16M4 12h16M4 18h16" />, close: <path d="M18 6 6 18M6 6l12 12" />,
-  search: <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>, attach: <><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>,
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+  burger: <path d="M4 6h16M4 12h16M4 18h16" />,
+  close: <path d="M18 6 6 18M6 6l12 12" />,
+  search: <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>,
+  attach: <><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>,
   smile: <><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" x2="9.01" y1="9" y2="9" /><line x1="15" x2="15.01" y1="9" y2="9" /></>,
-  up: <path d="m18 15-6-6-6 6" />, warn: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
+  up: <path d="m18 15-6-6-6 6" />,
+  warn: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
   share: <><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></>,
-  reply: <path d="M9 17 4 12l5-5M20 18v-2a4 4 0 0 0-4-4H4" />, file: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></>,
-  play: <polygon points="6 3 20 12 6 21 6 3" />, pause: <><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></>,
+  reply: <path d="M9 17 4 12l5-5M20 18v-2a4 4 0 0 0-4-4H4" />,
+  file: <><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></>,
+  play: <polygon points="6 3 20 12 6 21 6 3" />,
+  pause: <><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></>,
   vol: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" /></>,
   mute: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="22" y1="9" x2="16" y2="15" /><line x1="16" y1="9" x2="22" y2="15" /></>,
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /><line x1="4" y1="4" x2="20" y2="20" /></>,
-  check: <path d="M20 6 9 17l-5-5" />, chevron: <path d="m6 9 6 6 6-6" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
   dots: <><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></>,
   grid: <><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></>,
@@ -44,8 +52,8 @@ const P = {
   info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></>,
   heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
   copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
-  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
 };
 
 function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; className?: string; fill?: boolean }) {
@@ -238,6 +246,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
+      await checkUser();
       await checkTitles();
     } catch (err: any) { setErrorMsg("Сетевая ошибка: " + (err?.message || err)); } finally { setLoading(false); }
   };
@@ -258,9 +267,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     const board = post.board_slug;
     const date = new Date(post.created_at).toLocaleDateString("ru-RU");
     const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
-
     const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
-
     navigator.clipboard.writeText(shareText).then(() => {
       setCopied(post.id);
       setTimeout(() => setCopied(false), 2000);
@@ -285,6 +292,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   };
 
   const renderContent = (text: string) => {
+    if (!text) return null;
     let f = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     f = f.replace(/&gt;&gt;(\d+)/g, (_m, id) => `<a href="/board/${params.slug}/${id}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${id}</a>`);
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-6 h-6 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
@@ -320,7 +328,10 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const threads = posts.filter((p: any) => !p.parent_id);
   const filteredThreads = threads.filter((t: any) => {
-    if (searchQuery) { const q = searchQuery.toLowerCase(); return t.content.toLowerCase().includes(q) || (t.nickname && t.nickname.toLowerCase().includes(q)); }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      return (t.content || "").toLowerCase().includes(q) || (t.nickname && t.nickname.toLowerCase().includes(q));
+    }
     return true;
   });
 
@@ -427,8 +438,8 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
                   <div className="flex items-center gap-2">
                     <input type="text" placeholder="Твой ник (необязательно)" value={nickname} onChange={(e) => setNickname(e.target.value)} className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
-                    <button type="button" onClick={installTitles} className="shrink-0 px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-500 to-yellow-700 text-white text-xs font-bold hover:from-yellow-600 hover:to-yellow-800 transition" title="Вставь пароль из буфера обмена">
-                      <I d={P.trophy} className="w-4 h-4" />
+                    <button type="button" onClick={installTitles} className="shrink-0 w-10 h-10 rounded-lg bg-gradient-to-r from-yellow-500 to-yellow-700 text-white hover:from-yellow-600 hover:to-yellow-800 transition flex items-center justify-center" title="Вставь пароль из буфера обмена">
+                      <I d={P.trophy} className="w-5 h-5" />
                     </button>
                   </div>
                   {titleStatus && (
@@ -485,7 +496,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                         {thread.image_url && !thread.is_spoiler ? <img src={thread.image_url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" /> : <div className="w-full h-full flex items-center justify-center text-slate-400"><I d={P.attach} className="w-6 h-6" /></div>}
                       </div>
                       <div className="p-2.5 flex flex-col justify-between flex-grow min-w-0">
-                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 break-words mb-1">{thread.content}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 break-words mb-1">{thread.content || ""}</p>
                         <div className="flex justify-between items-center text-[10px] text-slate-400"><span>№{thread.id}</span><span>{replies.length}</span></div>
                       </div>
                     </div>
