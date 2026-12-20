@@ -5,6 +5,7 @@ import { getSupabase } from "@/lib/supabase";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
 import TitleToast from "@/components/TitleToast";
+import TitleBadges from "@/components/TitleBadges";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -148,6 +149,7 @@ export default function Home() {
   const [mobileBoards, setMobileBoards] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
+  const [titlesMap, setTitlesMap] = useState<Record<string, any[]>>({});
   const menuRef = useRef<HTMLDivElement>(null);
 
   const allPosts = posts.flatMap((root: any) => [root, ...root.replies]);
@@ -201,6 +203,22 @@ export default function Home() {
         return { ...root, replies: all };
       });
       setPosts(withReplies);
+
+      // загрузка активных титулов авторов (через API, т.к. RLS не даёт читать чужие напрямую)
+      const ids = Array.from(new Set(data.map((p: any) => p.user_id).filter(Boolean)));
+      if (ids.length > 0) {
+        try {
+          const res = await fetch("/api/get-titles", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userIds: ids }),
+          });
+          const r = await res.json();
+          setTitlesMap(r.map || {});
+        } catch { setTitlesMap({}); }
+      } else {
+        setTitlesMap({});
+      }
     }
   };
 
@@ -236,8 +254,11 @@ export default function Home() {
       const targetSlug = targetPost.board_slug || "general";
       const isRoot = targetPost.parent_id === null;
       const rootId = postToRootMap[targetId] || targetId;
-      if (isRoot) return `<a href="/board/${targetSlug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
-      return `<a href="/board/${targetSlug}/${rootId}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      if (isRoot) {
+        return `<a href="/board/${targetSlug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      } else {
+        return `<a href="/board/${targetSlug}/${rootId}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      }
     });
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
     TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
@@ -273,7 +294,6 @@ export default function Home() {
     );
   };
 
-  // Список быстрых ссылок (используется и на мобиле, и на ПК)
   const quickLinks = [
     { href: "/rules", label: "Правила Юрты", d: P.book, tint: "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" },
     { href: "/guide", label: "Как пользоваться?", d: P.info, tint: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400" },
@@ -414,6 +434,7 @@ export default function Home() {
                     <span>{new Date(post.created_at).toLocaleDateString("ru-RU")}</span>
                     <span>·</span>
                     <span className="text-blue-600 dark:text-blue-400">{post.nickname || "Аноним"}</span>
+                    <TitleBadges titles={post.user_id ? (titlesMap[post.user_id] || []) : []} />
                   </div>
 
                   <ExpandableText text={post.content} />
@@ -444,8 +465,9 @@ export default function Home() {
                   <div className="bg-slate-50 dark:bg-[#121d21] border-t border-slate-100 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-3">
                     {post.replies.map((r: any) => (
                       <div key={r.id} id={`post-${r.id}`} className="text-sm pl-3 border-l-2 border-slate-300 dark:border-slate-700 scroll-mt-20">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">{r.nickname || "Аноним"}</span>
+                          <TitleBadges titles={r.user_id ? (titlesMap[r.user_id] || []) : []} />
                           <span className="text-[10px] text-slate-400">{new Date(r.created_at).toLocaleString("ru-RU")}</span>
                         </div>
                         <div className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{renderContent(r.content)}</div>
