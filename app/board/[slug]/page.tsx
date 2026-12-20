@@ -20,7 +20,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
+  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.;
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -130,10 +130,10 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   };
 
   // === ТОЛЬКО ЧТЕНИЕ через клиент (RLS разрешает) ===
-  const safeSelect = async (table: string, query: any) => {
-    const supabase = getSupabase();
-    return supabase.from(table).select(query);
-  };
+const safeSelect = (table: string, query: any) => {
+  const supabase = getSupabase();
+  return supabase.from(table).select(query);
+};
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
