@@ -7,6 +7,8 @@ export default function TitlesPage() {
   const [isDark, setIsDark] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [password, setPassword] = useState<string | null>(null);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [verifyStatus, setVerifyStatus] = useState<string | null>(null);
   const [allTitles, setAllTitles] = useState<any[]>([]);
   const [ownedTitles, setOwnedTitles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,6 +83,53 @@ export default function TitlesPage() {
     }
   };
 
+  const verifyPassword = async () => {
+    if (!userId || !passwordInput.trim()) return;
+    setVerifyStatus("Проверка...");
+    try {
+      const res = await fetch("/api/verify-title-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, password: passwordInput.trim() }),
+      });
+      const result = await res.json();
+      if (res.ok) {
+        setVerifyStatus("✓ Пароль верный! Титулы активированы.");
+        setPasswordInput("");
+        await fetchTitles(userId);
+      } else {
+        setVerifyStatus(result.error || "Неверный пароль");
+      }
+    } catch {
+      setVerifyStatus("Сетевая ошибка");
+    }
+    setTimeout(() => setVerifyStatus(null), 3000);
+  };
+
+  const toggleTitle = async (titleId: number) => {
+    if (!userId) return;
+    const supabase = getSupabase();
+    const title = ownedTitles.find(t => t.id === titleId);
+    if (!title) return;
+
+    const newActive = !title.is_active;
+    const activeCount = ownedTitles.filter(t => t.is_active).length;
+
+    if (newActive && activeCount >= 3) {
+      setError("Максимум 3 активных титула");
+      setTimeout(() => setError(null), 3000);
+      return;
+    }
+
+    await supabase
+      .from("user_titles")
+      .update({ is_active: newActive })
+      .eq("user_id", userId)
+      .eq("title_id", titleId);
+
+    await fetchTitles(userId);
+  };
+
   const rarityColors = {
     common: { bg: "bg-gray-100 dark:bg-gray-900", border: "border-gray-300 dark:border-gray-700", text: "text-gray-600 dark:text-gray-400" },
     rare: { bg: "bg-blue-100 dark:bg-blue-900/30", border: "border-blue-300 dark:border-blue-700", text: "text-blue-600 dark:text-blue-400" },
@@ -100,10 +149,10 @@ export default function TitlesPage() {
     <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans pb-20">
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-4xl mx-auto flex items-center justify-between px-3 sm:px-4 py-2.5">
-          <a href="/" className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <img src="/logo.png" alt="Logo" style={{ height: "34px", width: "auto" }} className="dark:brightness-0 dark:invert" />
             <span className="font-black uppercase tracking-wider">Титулы</span>
-          </a>
+          </div>
           <a href="/chat" className="text-sm font-bold text-blue-700 dark:text-blue-400 hover:underline">Анон-чат →</a>
         </div>
       </header>
@@ -133,12 +182,13 @@ export default function TitlesPage() {
           </div>
         ) : (
           <div>
+            {/* Пароль и проверка */}
             <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-8">
               <h2 className="text-xl font-bold mb-2">Твой пароль</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
                 Сохрани его! Он нужен для активации титулов.
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 mb-4">
                 <code className="flex-1 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-lg font-mono text-sm break-all">
                   {password}
                 </code>
@@ -149,9 +199,55 @@ export default function TitlesPage() {
                   Копировать
                 </button>
               </div>
+
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                <h3 className="text-sm font-bold mb-2">Проверить пароль</h3>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="Вставь пароль сюда..."
+                    className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    onClick={verifyPassword}
+                    disabled={!passwordInput.trim()}
+                    className="px-4 py-2 bg-green-700 hover:bg-green-600 disabled:bg-slate-400 text-white rounded-lg font-bold text-sm transition"
+                  >
+                    Проверить
+                  </button>
+                </div>
+                {verifyStatus && (
+                  <p className={`text-xs mt-2 ${verifyStatus.startsWith("✓") ? "text-green-600" : "text-red-500"}`}>
+                    {verifyStatus}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <h2 className="text-2xl font-black mb-4">Твои титулы ({ownedTitles.length})</h2>
+            {/* Прогресс */}
+            <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-6 mb-8">
+              <h2 className="text-xl font-bold mb-4">Твой прогресс</h2>
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm text-slate-600 dark:text-slate-400">Получено титулов</span>
+                  <span className="text-sm font-bold">{ownedTitles.length} / {allTitles.length}</span>
+                </div>
+                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-3">
+                  <div
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 h-3 rounded-full transition-all"
+                    style={{ width: `${allTitles.length > 0 ? (ownedTitles.length / allTitles.length) * 100 : 0}%` }}
+                  />
+                </div>
+              </div>
+              <div className="text-sm text-slate-500 dark:text-slate-400">
+                Активных титулов: <span className="font-bold text-blue-600 dark:text-blue-400">{ownedTitles.filter(t => t.is_active).length} / 3</span>
+              </div>
+            </div>
+
+            {/* Полученные титулы */}
+            <h2 className="text-2xl font-black mb-4">Полученные титулы ({ownedTitles.length})</h2>
             {ownedTitles.length === 0 ? (
               <p className="text-slate-500 dark:text-slate-400 mb-8">Пока нет титулов. Пиши посты!</p>
             ) : (
@@ -164,22 +260,24 @@ export default function TitlesPage() {
                         <h3 className="font-bold">{t.name}</h3>
                         <span className={`text-xs font-bold uppercase ${colors.text}`}>{t.rarity}</span>
                       </div>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">{t.description}</p>
-                      <div className="mt-3">
-                        {t.is_active ? (
-                          <span className="text-xs text-green-600 dark:text-green-400 font-bold">✓ Активен</span>
-                        ) : (
-                          <button className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline">
-                            Активировать
-                          </button>
-                        )}
-                      </div>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">{t.description}</p>
+                      <button
+                        onClick={() => toggleTitle(t.id)}
+                        className={`w-full px-3 py-2 rounded-lg text-xs font-bold transition ${
+                          t.is_active
+                            ? "bg-green-600 hover:bg-green-700 text-white"
+                            : "bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        {t.is_active ? "✓ Активен" : "Активировать"}
+                      </button>
                     </div>
                   );
                 })}
               </div>
             )}
 
+            {/* Все титулы */}
             <h2 className="text-2xl font-black mb-4">Все титулы</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {allTitles.map((t: any) => {
