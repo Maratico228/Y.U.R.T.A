@@ -19,7 +19,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
+  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -46,6 +46,8 @@ const P = {
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /><line x1="4" y1="4" x2="20" y2="20" /></>,
   copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
   check: <path d="M20 6 9 17l-5-5" />,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
+  chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
 };
 
 function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; className?: string; fill?: boolean }) {
@@ -147,7 +149,6 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const achievementAudio = useRef<HTMLAudioElement | null>(null);
 
   const allPosts = posts.flatMap((root: any) => [root, ...root.replies]);
   const postToRootMap: Record<number, number> = {};
@@ -162,7 +163,6 @@ export default function Home() {
     else { document.documentElement.classList.remove("dark"); setIsDark(false); }
     fetchGlobalFeed();
     fetchCounts();
-    achievementAudio.current = new Audio("/achievement.mp3");
   }, []);
 
   useEffect(() => {
@@ -213,9 +213,7 @@ export default function Home() {
     const board = post.board_slug;
     const date = new Date(post.created_at).toLocaleDateString("ru-RU");
     const url = `https://y-u-r-t-a.ru/board/${board}/${post.id}`;
-
     const shareText = `💬 ${truncatedText}\n\n👤 ${author} | 📁 /${board}/ | 📅 ${date}\n\n🔗 Читать полностью: ${url}`;
-
     navigator.clipboard.writeText(shareText).then(() => {
       setCopied(post.id);
       setTimeout(() => setCopied(false), 2000);
@@ -238,11 +236,8 @@ export default function Home() {
       const targetSlug = targetPost.board_slug || "general";
       const isRoot = targetPost.parent_id === null;
       const rootId = postToRootMap[targetId] || targetId;
-      if (isRoot) {
-        return `<a href="/board/${targetSlug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
-      } else {
-        return `<a href="/board/${targetSlug}/${rootId}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
-      }
+      if (isRoot) return `<a href="/board/${targetSlug}/${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
+      return `<a href="/board/${targetSlug}/${rootId}#post-${targetId}" class="text-blue-700 dark:text-blue-400 hover:underline font-bold">>>${idStr}</a>`;
     });
     PNG_EMOJIS.forEach((n) => { f = f.split(`:${n}:`).join(`<img src="/emojis/${n}.png" alt="${n}" class="inline-block w-5 h-5 mx-1 align-text-bottom dark:brightness-0 dark:invert" onerror="this.style.display='none'" />`); });
     TEXT_EMOJIS.forEach((e) => { const safe = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); f = f.replace(new RegExp(safe, "g"), `<span style="color:#2563eb;font-weight:bold;">${e}</span>`); });
@@ -278,14 +273,17 @@ export default function Home() {
     );
   };
 
+  // Список быстрых ссылок (используется и на мобиле, и на ПК)
+  const quickLinks = [
+    { href: "/rules", label: "Правила Юрты", d: P.book, tint: "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" },
+    { href: "/guide", label: "Как пользоваться?", d: P.info, tint: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400" },
+    { href: "/titles", label: "Титулы", d: P.trophy, tint: "bg-yellow-50 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400" },
+    { href: "/chat", label: "Анон-чат", d: P.chat, tint: "bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400" },
+  ];
+
   return (
     <main className="min-h-screen bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-slate-200 font-sans">
-      {newTitles && (
-        <TitleToast
-          titles={newTitles}
-          onClose={() => setNewTitles(null)}
-        />
-      )}
+      {newTitles && <TitleToast titles={newTitles} onClose={() => setNewTitles(null)} />}
 
       <header className="bg-white dark:bg-[#1a282d] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
@@ -296,10 +294,10 @@ export default function Home() {
 
           <div className="flex items-center gap-2">
             <button onClick={() => setMobileBoards(true)}
-              className="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              className="lg:hidden flex items-center gap-1.5 p-2 rounded-lg bg-slate-100 dark:bg-[#121d21] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
               aria-label="Разделы">
               <I d={P.grid} className="w-5 h-5" />
-              <span className="hidden sm:inline ml-1">Разделы</span>
+              <span className="text-sm font-bold">Разделы</span>
             </button>
 
             <button onClick={() => setIsNewsOpen(!isNewsOpen)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-lg">
@@ -319,18 +317,8 @@ export default function Home() {
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#1a282d] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1">
                   <a href="/" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.news} className="w-4 h-4" />Лента</a>
-                  <a href="/chat" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-                    </svg>
-                    Анон-чат
-                  </a>
-                  <a href="/titles" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                    </svg>
-                    Титулы
-                  </a>
+                  <a href="/titles" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.trophy} className="w-4 h-4" />Титулы</a>
+                  <a href="/chat" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.chat} className="w-4 h-4" />Анон-чат</a>
                   <button onClick={() => { setIsNewsOpen(!isNewsOpen); setMenuOpen(false); }} className="md:hidden flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left"><I d={P.news} className="w-4 h-4" />Новость дня</button>
                   <a href="mailto:officialyurta@gmail.com" className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800"><I d={P.mail} className="w-4 h-4" />Написать админу</a>
                   <button onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-left">
@@ -378,11 +366,28 @@ export default function Home() {
         </aside>
 
         <section className="min-w-0 flex flex-col gap-4">
+          {/* Мобильная панелька: Поддержать + быстрые ссылки */}
+          <div className="lg:hidden flex flex-col gap-3">
+            <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+              <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать</h2></div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">Здесь пока мало людей. Скинь ссылку однокурсникам — это правда помогает.</p>
+              <button onClick={copyLink} className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-bold transition ${copied === -1 ? "bg-green-600 text-white" : "bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300 hover:bg-blue-200"}`}>
+                <I d={copied === -1 ? P.check : P.copy} className="w-4 h-4" />{copied === -1 ? "Скопировано" : "Скопировать ссылку"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {quickLinks.map((l) => (
+                <a key={l.href} href={l.href} className="bg-white dark:bg-[#1a282d] px-3 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-2.5">
+                  <span className={`${l.tint} p-2 rounded`}><I d={l.d} className="w-4 h-4" /></span>
+                  <span className="font-bold text-sm leading-tight">{l.label}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+
           {posts.length === 0 ? (
             <div className="text-center py-20 text-slate-500 bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800">
-              <div className="flex justify-center mb-4">
-                <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              </div>
+              <div className="flex justify-center mb-4"><div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" /></div>
               <p>Загрузка...</p>
             </div>
           ) : posts.map((post: any) => {
@@ -465,14 +470,12 @@ export default function Home() {
               <I d={copied === -1 ? P.check : P.copy} className="w-4 h-4" />{copied === -1 ? "Скопировано" : "Скопировать ссылку"}
             </button>
           </div>
-          <a href="/rules" className="bg-white dark:bg-[#1a282d] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-3">
-            <span className="bg-blue-50 dark:bg-blue-900/30 p-2 rounded text-blue-600 dark:text-blue-400"><I d={P.book} className="w-4 h-4" /></span>
-            <span className="font-bold text-sm">Правила Юрты</span>
-          </a>
-          <a href="/guide" className="bg-white dark:bg-[#1a282d] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-3">
-            <span className="bg-emerald-50 dark:bg-emerald-900/30 p-2 rounded text-emerald-600 dark:text-emerald-400"><I d={P.info} className="w-4 h-4" /></span>
-            <span className="font-bold text-sm">Как пользоваться?</span>
-          </a>
+          {quickLinks.map((l) => (
+            <a key={l.href} href={l.href} className="bg-white dark:bg-[#1a282d] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 transition flex items-center gap-3">
+              <span className={`${l.tint} p-2 rounded`}><I d={l.d} className="w-4 h-4" /></span>
+              <span className="font-bold text-sm">{l.label}</span>
+            </a>
+          ))}
         </aside>
       </div>
 
