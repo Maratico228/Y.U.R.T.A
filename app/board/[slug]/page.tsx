@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, cachedFetch, clearCache } from "@/lib/supabase";
 import { Turnstile } from "@marsidev/react-turnstile";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
@@ -20,7 +20,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
+  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -92,7 +92,6 @@ function AudioPlayer({ url }: { url: string }) {
   );
 }
 
-// Компонент отображения титулов из snapshot
 function TitleBadges({ titles }: { titles: Array<{ id: number; name: string; rarity: string; description: string }> }) {
   if (!titles || titles.length === 0) return null;
   const styles: Record<string, string> = {
@@ -136,7 +135,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [titleStatus, setTitleStatus] = useState<string | null>(null);
 
-  // Для формы постинга
   const [titlePassword, setTitlePassword] = useState("");
   const [applyingPassword, setApplyingPassword] = useState(false);
   const [activeTitles, setActiveTitles] = useState<any[]>([]);
@@ -185,29 +183,34 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     }
     if (session) {
       setUserId(session.user.id);
-      // Загружаем активные титулы пользователя для предпросмотра
       const { data: owned } = await supabase
         .from("user_titles")
         .select("title_id, is_active, titles(*)")
         .eq("user_id", session.user.id);
-      const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
-      setAllOwnedTitles(owned);
-      setActiveTitles(owned.filter((t: any) => t.is_active));
+      const ownedList = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+      setAllOwnedTitles(ownedList);
+      setActiveTitles(ownedList.filter((t: any) => t.is_active));
     }
   };
 
+  // Кэшированный fetchCounts — вызывается раз в 5 минут
   const fetchCounts = async () => {
-    const supabase = getSupabase();
-    const { data } = await supabase.from("posts").select("board_slug");
+    const data = await cachedFetch("posts", "board_slug");
     if (data) { const obj: Record<string, number> = {}; data.forEach((p: any) => { obj[p.board_slug] = (obj[p.board_slug] || 0) + 1; }); setCounts(obj); }
   };
 
   const toggleTheme = () => { if (isDark) { document.documentElement.classList.remove("dark"); localStorage.setItem("theme", "light"); setIsDark(false); } else { document.documentElement.classList.add("dark"); localStorage.setItem("theme", "dark"); setIsDark(true); } };
 
+  // Пагинация: грузим только последние 20 тредов
   const fetchPosts = async () => {
     setIsFetching(true);
     const supabase = getSupabase();
-    const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
+    const { data } = await supabase
+      .from("posts")
+      .select("*")
+      .eq("board_slug", params.slug)
+      .order("bumped_at", { ascending: false })
+      .limit(20); // Пагинация: только 20 последних тредов
     if (data) setPosts(data);
     setIsFetching(false);
   };
@@ -227,15 +230,14 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         setTitleStatus("✓ Титулы активированы!");
         setActiveTitles(result.activeTitles || []);
         setTitlePassword("");
-        // Обновляем список всех титулов
         const supabase = getSupabase();
         const { data: owned } = await supabase
           .from("user_titles")
           .select("title_id, is_active, titles(*)")
           .eq("user_id", userId);
-        const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
-        setAllOwnedTitles(owned);
-        setActiveTitles(owned.filter((t: any) => t.is_active));
+        const ownedList = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+        setAllOwnedTitles(ownedList);
+        setActiveTitles(ownedList.filter((t: any) => t.is_active));
       } else {
         setTitleStatus(result.error || "Неверный пароль");
       }
@@ -263,9 +265,9 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       .from("user_titles")
       .select("title_id, is_active, titles(*)")
       .eq("user_id", userId);
-    const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
-    setAllOwnedTitles(owned);
-    setActiveTitles(owned.filter((t: any) => t.is_active));
+    const ownedList = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+    setAllOwnedTitles(ownedList);
+    setActiveTitles(ownedList.filter((t: any) => t.is_active));
   };
 
   const checkTitles = async () => {
@@ -295,7 +297,8 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       const isVideo = file.type.startsWith("video/"); const isImage = file.type.startsWith("image/"); const isAudio = file.type.startsWith("audio/");
       const maxSize = isVideo ? 10 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : isAudio ? 15 * 1024 * 1024 : 10 * 1024 * 1024;
       if (file.size > maxSize) { setErrorMsg(`Файл слишком большой. Максимум: ${isVideo ? "10" : isImage ? "5" : isAudio ? "15" : "10"} МБ.`); setLoading(false); return; }
-      let fileToUpload = file; if (isImage) fileToUpload = await compressImage(file);
+      let fileToUpload = file;
+      if (isImage) fileToUpload = await compressImage(file, 800, 0.7); // Уменьшено с 1200 до 800, качество с 0.85 до 0.7
       const ext = file.name.substring(file.name.lastIndexOf("."));
       const safeFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}${ext}`;
       const { error: uploadError } = await supabase.storage.from("images").upload(safeFileName, fileToUpload, { upsert: false });
@@ -322,6 +325,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         await supabase.from("posts").update({ bumped_at: new Date().toISOString() }).eq("id", rootId);
       }
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
+      clearCache(); // Очищаем кэш после создания поста
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
       await checkUser();
@@ -329,12 +333,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     } catch (err: any) { setErrorMsg("Сетевая ошибка: " + (err?.message || err)); } finally { setLoading(false); }
   };
 
-  const compressImage = (f: File): Promise<File> => new Promise((resolve) => {
+  // Оптимизированное сжатие: 800px, качество 0.7
+  const compressImage = (f: File, maxWidth = 800, quality = 0.7): Promise<File> => new Promise((resolve) => {
     const reader = new FileReader(); reader.readAsDataURL(f);
     reader.onload = (ev) => { const img = new Image(); img.src = ev.target?.result as string; img.onload = () => {
-      const canvas = document.createElement("canvas"); const MAX_WIDTH = 1200; const scale = Math.min(1, MAX_WIDTH / img.width);
+      const canvas = document.createElement("canvas"); const scale = Math.min(1, maxWidth / img.width);
       canvas.width = img.width * scale; canvas.height = img.height * scale; canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => { if (blob) { const ext = blob.type === "image/webp" ? ".webp" : ".jpg"; resolve(new File([blob], `image${ext}`, { type: blob.type })); } }, "image/webp", 0.85);
+      canvas.toBlob((blob) => { if (blob) { const ext = blob.type === "image/webp" ? ".webp" : ".jpg"; resolve(new File([blob], `image${ext}`, { type: blob.type })); } }, "image/webp", quality);
     }; };
   });
 
@@ -514,7 +519,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                     <input type="text" placeholder="Твой ник (необязательно)" value={nickname} onChange={(e) => setNickname(e.target.value)} className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
                   </div>
 
-                  {/* Поле ввода пароля титулов */}
                   <div className="bg-slate-50 dark:bg-[#121d21] rounded-lg border border-slate-200 dark:border-slate-700 p-3">
                     <div className="flex items-center gap-2 mb-2">
                       <I d={P.key} className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
@@ -543,7 +547,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                         {titleStatus}
                       </div>
                     )}
-                    {/* Предпросмотр активных титулов */}
                     {activeTitles.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
                         {activeTitles.map((t: any) => (
@@ -623,7 +626,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                   return (
                     <div key={thread.id} onClick={() => scrollToPost(thread.id)} className="group cursor-pointer bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 overflow-hidden flex flex-col">
                       <div className="aspect-square bg-slate-100 dark:bg-[#121d21] overflow-hidden">
-                        {thread.image_url && !thread.is_spoiler ? <img src={thread.image_url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" /> : <div className="w-full h-full flex items-center justify-center text-slate-400"><I d={P.attach} className="w-6 h-6" /></div>}
+                        {thread.image_url && !thread.is_spoiler ? <img src={thread.image_url} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" /> : <div className="w-full h-full flex items-center justify-center text-slate-400"><I d={P.attach} className="w-6 h-6" /></div>}
                       </div>
                       <div className="p-2.5 flex flex-col justify-between flex-grow min-w-0">
                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 break-words mb-1">{thread.content || ""}</p>
