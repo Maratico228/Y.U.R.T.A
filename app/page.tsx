@@ -150,6 +150,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
   const [titlesMap, setTitlesMap] = useState<Record<string, any[]>>({});
+  const [userId, setUserId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const allPosts = posts.flatMap((root: any) => [root, ...root.replies]);
@@ -163,6 +164,7 @@ export default function Home() {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme !== "light") { document.documentElement.classList.add("dark"); setIsDark(true); }
     else { document.documentElement.classList.remove("dark"); setIsDark(false); }
+    checkUser();
     fetchGlobalFeed();
     fetchCounts();
   }, []);
@@ -174,6 +176,17 @@ export default function Home() {
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
+
+  // === АВТОМАТИЧЕСКОЕ СОЗДАНИЕ СЕССИИ ПРИ ВХОДЕ ===
+  const checkUser = async () => {
+    const supabase = getSupabase();
+    let { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      const { data } = await supabase.auth.signInAnonymously();
+      session = data.session;
+    }
+    if (session) setUserId(session.user.id);
+  };
 
   const fetchCounts = async () => {
     const supabase = getSupabase();
@@ -204,7 +217,6 @@ export default function Home() {
       });
       setPosts(withReplies);
 
-      // загрузка активных титулов авторов (через API, т.к. RLS не даёт читать чужие напрямую)
       const ids = Array.from(new Set(data.map((p: any) => p.user_id).filter(Boolean)));
       if (ids.length > 0) {
         try {
@@ -386,7 +398,6 @@ export default function Home() {
         </aside>
 
         <section className="min-w-0 flex flex-col gap-4">
-          {/* Мобильная панелька: Поддержать + быстрые ссылки */}
           <div className="lg:hidden flex flex-col gap-3">
             <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4">
               <div className="flex items-center gap-2 mb-2"><I d={P.heart} className="w-5 h-5 text-red-500" /><h2 className="text-sm font-bold uppercase tracking-wide">Поддержать</h2></div>
