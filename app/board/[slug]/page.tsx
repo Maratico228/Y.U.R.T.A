@@ -193,7 +193,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     }
   };
 
-  // Кэшированный fetchCounts — вызывается раз в 5 минут
   const fetchCounts = async () => {
     const data = await cachedFetch("posts", "board_slug");
     if (data) { const obj: Record<string, number> = {}; data.forEach((p: any) => { obj[p.board_slug] = (obj[p.board_slug] || 0) + 1; }); setCounts(obj); }
@@ -201,7 +200,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
   const toggleTheme = () => { if (isDark) { document.documentElement.classList.remove("dark"); localStorage.setItem("theme", "light"); setIsDark(false); } else { document.documentElement.classList.add("dark"); localStorage.setItem("theme", "dark"); setIsDark(true); } };
 
-  // Пагинация: грузим только последние 20 тредов
   const fetchPosts = async () => {
     setIsFetching(true);
     const supabase = getSupabase();
@@ -210,7 +208,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       .select("*")
       .eq("board_slug", params.slug)
       .order("bumped_at", { ascending: false })
-      .limit(20); // Пагинация: только 20 последних тредов
+      .limit(20);
     if (data) setPosts(data);
     setIsFetching(false);
   };
@@ -298,7 +296,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       const maxSize = isVideo ? 10 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : isAudio ? 15 * 1024 * 1024 : 10 * 1024 * 1024;
       if (file.size > maxSize) { setErrorMsg(`Файл слишком большой. Максимум: ${isVideo ? "10" : isImage ? "5" : isAudio ? "15" : "10"} МБ.`); setLoading(false); return; }
       let fileToUpload = file;
-      if (isImage) fileToUpload = await compressImage(file, 800, 0.7); // Уменьшено с 1200 до 800, качество с 0.85 до 0.7
+      if (isImage) fileToUpload = await compressImage(file, 800, 0.7);
       const ext = file.name.substring(file.name.lastIndexOf("."));
       const safeFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}${ext}`;
       const { error: uploadError } = await supabase.storage.from("images").upload(safeFileName, fileToUpload, { upsert: false });
@@ -325,7 +323,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         await supabase.from("posts").update({ bumped_at: new Date().toISOString() }).eq("id", rootId);
       }
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
-      clearCache(); // Очищаем кэш после создания поста
+      clearCache();
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
       setToken(null); if (turnstileRef.current) turnstileRef.current.reset();
       await checkUser();
@@ -333,7 +331,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     } catch (err: any) { setErrorMsg("Сетевая ошибка: " + (err?.message || err)); } finally { setLoading(false); }
   };
 
-  // Оптимизированное сжатие: 800px, качество 0.7
   const compressImage = (f: File, maxWidth = 800, quality = 0.7): Promise<File> => new Promise((resolve) => {
     const reader = new FileReader(); reader.readAsDataURL(f);
     reader.onload = (ev) => { const img = new Image(); img.src = ev.target?.result as string; img.onload = () => {
@@ -412,7 +409,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     return true;
   });
 
-  const rarityColors = {
+  const rarityColors: Record<string, string> = {
     common: "bg-gray-100 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700",
     rare: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700",
     epic: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700",
@@ -552,7 +549,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                         {activeTitles.map((t: any) => (
                           <span
                             key={t.id}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-bold ${rarityColors[t.rarity] || rarityColors.common}`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-bold ${rarityColors[t.rarity as keyof typeof rarityColors] || rarityColors.common}`}
                           >
                             <I d={P.star} className="w-3 h-3" />
                             {t.name}
