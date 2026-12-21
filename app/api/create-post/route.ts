@@ -150,6 +150,29 @@ export async function POST(request: Request) {
     // 6. Возвращаем токен сессии клиенту
     const { data: { session } } = await publicClient.auth.getSession();
 
+    // Сохраняем snapshot активных титулов в пост
+    if (userId) {
+      const { data: activeTitles } = await supabase
+        .from("user_titles")
+        .select("title_id, titles(*)")
+        .eq("user_id", userId)
+        .eq("is_active", true);
+
+      const snapshot = (activeTitles || [])
+        .map((d: any) => d.titles)
+        .filter(Boolean)
+        .slice(0, 3);
+
+      if (data && data[0]) {
+        await supabase
+          .from("posts")
+          .update({ title_snapshot: snapshot })
+          .eq("id", data[0].id);
+      }
+    }
+
+    return NextResponse.json({ success: true, data });
+
     return NextResponse.json({ 
       success: true, 
       data,
