@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { Turnstile } from "@marsidev/react-turnstile";
 
 function Icon({ d, className = "w-4 h-4" }: { d: React.ReactNode; className?: string }) {
   return (
@@ -38,6 +39,11 @@ export default function TitlesPage() {
   const [error, setError] = useState<string | null>(null);
   const [showHowto, setShowHowto] = useState(true);
 
+  // капча для создания анонимной сессии
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaTokenRef = useRef<string | null>(null);
+  const turnstileRef = useRef<any>(null);
+
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme !== "light") { document.documentElement.classList.add("dark"); setIsDark(true); }
@@ -45,10 +51,25 @@ export default function TitlesPage() {
     checkAuth();
   }, []);
 
-  const authFetch = async (url: string, body: any = {}) => {
+  // === получить валидную сессию, создав её через капчу при необходимости ===
+  const getValidSession = async (): Promise<any> => {
     const supabase = getSupabase();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) throw new Error("Нет сессии");
+    let { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      const token = captchaTokenRef.current;
+      if (!token) throw new Error("Пройдите капчу, чтобы войти");
+      const { data, error } = await supabase.auth.signInAnonymously({ options: { captchaToken: token } });
+      if (error || !data.session) throw new Error("Не удалось войти: " + (error?.message || "капча не пройдена"));
+      session = data.session;
+      setUserId(session.user.id);
+    } else {
+      setUserId(session.user.id);
+    }
+    return session;
+  };
+
+  const authFetch = async (url: string, body: any = {}) => {
+    const session = await getValidSession();
     return fetch(url, {
       method: "POST",
       headers: {
@@ -57,33 +78,6 @@ export default function TitlesPage() {
       },
       body: JSON.stringify(body),
     });
-  };
-
-  const checkAuth = async () => {
-    try {
-      const supabase = getSupabase();
-      let { data: { session } } = await supabase.auth.getSession();
-      
-      // Если сессии нет — создаём анонимную
-      if (!session) {
-        const { data } = await supabase.auth.signInAnonymously();
-        session = data.session;
-      }
-      
-      if (session) {
-        const uid = session.user.id;
-        setUserId(uid);
-
-        const savedPwd = localStorage.getItem(`title_pwd_${uid}`);
-        if (savedPwd) setPassword(savedPwd);
-
-        await loadTitles(uid);
-      }
-    } catch (e) {
-      console.error("checkAuth error:", e);
-    } finally {
-      setLoading(false);
-    }
   };
 
   const loadTitles = async (uid: string) => {
@@ -97,27 +91,43 @@ export default function TitlesPage() {
     setOwnedTitles((owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })));
   };
 
-  const generatePassword = async () => {
-    if (!userId) return;
-    setGenerating(true);
-    setError(null);
+  const checkAuth = async () => {
     try {
+      const supabase = getSupabase();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        const uid = session.user.id;
+        setUserId(uid);
+        const savedPwd = localStorage.getItem(`title_pwd_${uid}`);
+        if (savedPwd) setPassword(savedPwd);
+        await loadTitles(uid);
+      }
+      // если сессии нет — не падаем, просто ждём капчу (Turnstile виден на странице)
+    } catch (e) {
+      console.error("checkAuth error:", e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const generatePassword = async () => {
+    setError(null);
+    setGenerating(true);
+    try {
+      await getValidSession(); // гарантирует сессию (создаст через капчу)
       const res = await authFetch("/api/generate-title-password", {});
       const result = await res.json();
       if (!res.ok) {
-        if (res.status === 400) {
-          setVerifyStatus("Пароль уже существует. Используй поле «Активация» ниже.");
-        } else {
-          setError(result.error || "Ошибка генерации");
-        }
+        if (res.status === 400) setVerifyStatus("Пароль уже существует. Используй поле «Активация» ниже.");
+        else setError(result.error || "Ошибка генерации");
       } else {
         const pwd = result.password;
         setPassword(pwd);
-        localStorage.setItem(`title_pwd_${userId}`, pwd);
+        localStorage.setItem(`title_pwd_${userId!}`, pwd);
         setVerifyStatus("✓ Пароль сгенерирован! Сохрани его.");
       }
-    } catch {
-      setError("Сетевая ошибка");
+    } catch (e: any) {
+      setError(e?.message || "Сетевая ошибка");
     } finally {
       setGenerating(false);
       setTimeout(() => setVerifyStatus(null), 4000);
@@ -133,7 +143,7 @@ export default function TitlesPage() {
   };
 
   const verifyPassword = async () => {
-    if (!userId || !passwordInput.trim() || verifying) return;
+    if (!passwordInput.trim() || verifying) return;
     setVerifying(true);
     setVerifyStatus("Проверка...");
     try {
@@ -143,14 +153,14 @@ export default function TitlesPage() {
         const res2 = await authFetch("/api/check-titles", {});
         const result2 = await res2.json();
         const newCount = result2.titles?.length || 0;
-        await loadTitles(userId);
+        await loadTitles(userId!);
         setPasswordInput("");
         setVerifyStatus(newCount > 0 ? `✓ Пароль верный! Получено новых титулов: ${newCount}` : "✓ Пароль верный! Новых титулов пока нет.");
       } else {
         setVerifyStatus(result.error || "Неверный пароль");
       }
-    } catch {
-      setVerifyStatus("Сетевая ошибка");
+    } catch (e: any) {
+      setVerifyStatus(e?.message || "Сетевая ошибка");
     } finally {
       setVerifying(false);
       setTimeout(() => setVerifyStatus(null), 5000);
@@ -306,6 +316,20 @@ export default function TitlesPage() {
                 {verifying ? "..." : "Проверить"}
               </button>
             </div>
+          </div>
+
+          {/* Капча для входа — видна всегда, чтобы сессия создалась при первом действии */}
+          <div className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-6 flex flex-col items-center gap-2">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {userId ? "✓ Ты вошёл анонимно" : "Пройди капчу, чтобы войти"}
+            </span>
+            <Turnstile
+              ref={turnstileRef}
+              siteKey="0x4AAAAAAF9rxOxsJCAeQlCH"
+              options={{ theme: isDark ? "dark" : "light", language: "ru" }}
+              onSuccess={(token) => { captchaTokenRef.current = token; setCaptchaToken(token); }}
+              onError={() => setError("Капча не загрузилась. Обновите страницу.")}
+            />
           </div>
 
           {verifyStatus && (
