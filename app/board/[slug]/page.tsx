@@ -6,7 +6,6 @@ import { Turnstile } from "@marsidev/react-turnstile";
 import { boardBySlug } from "@/lib/boards";
 import Sidebar from "@/components/Sidebar";
 import TitleToast from "@/components/TitleToast";
-import TitleBadges from "@/components/TitleBadges";
 
 const TEXT_EMOJIS = [
   "ಠ_ಠ", "( ͡° ͜ʖ ͡°)", ":3", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻",
@@ -21,7 +20,7 @@ const TEXT_EMOJIS = [
 const PNG_EMOJIS = ["smile", "heart", "fire", "sad", "lightning", "laugh", "cry", "cool", "angry", "think"];
 
 const DAILY_NEWS =
-  "Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». Анон-чат теперь доступен! Общайся анонимно в реальном времени.";
+  "🏆 Запуск системы титулов! Получай титулы за активность: от «Первопроходца» до «Легенды». 💬 Анон-чат теперь доступен — общайся в реальном времени. 🎵 Звук достижения при получении титула!";
 
 const P = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -52,6 +51,8 @@ const P = {
   info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></>,
   trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+  star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />,
+  key: <><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6" /><path d="m15.5 7.5 3 3L22 7l-3-3" /></>,
 };
 
 function I({ d, className = "w-4 h-4", fill = false }: { d: React.ReactNode; className?: string; fill?: boolean }) {
@@ -91,6 +92,31 @@ function AudioPlayer({ url }: { url: string }) {
   );
 }
 
+// Компонент отображения титулов из snapshot
+function TitleBadges({ titles }: { titles: Array<{ id: number; name: string; rarity: string; description: string }> }) {
+  if (!titles || titles.length === 0) return null;
+  const styles: Record<string, string> = {
+    common: "bg-gray-100 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700",
+    rare: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700",
+    epic: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700",
+    legendary: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-300 dark:border-yellow-700",
+  };
+  return (
+    <span className="inline-flex flex-wrap gap-1 ml-1 align-middle">
+      {titles.slice(0, 3).map((t) => (
+        <span
+          key={t.id}
+          title={t.description}
+          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase tracking-wide ${styles[t.rarity] || styles.common}`}
+        >
+          <I d={P.star} className="w-2.5 h-2.5" />
+          {t.name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function BoardPage({ params }: { params: { slug: string } }) {
   const currentBoard = boardBySlug(params.slug);
 
@@ -109,7 +135,12 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   const [newTitles, setNewTitles] = useState<Array<{ name: string; rarity: string; color: string }> | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [titleStatus, setTitleStatus] = useState<string | null>(null);
-  const [titlesMap, setTitlesMap] = useState<Record<string, any[]>>({});
+
+  // Для формы постинга
+  const [titlePassword, setTitlePassword] = useState("");
+  const [applyingPassword, setApplyingPassword] = useState(false);
+  const [activeTitles, setActiveTitles] = useState<any[]>([]);
+  const [allOwnedTitles, setAllOwnedTitles] = useState<any[]>([]);
 
   const formRef = useRef<HTMLDivElement>(null); const menuRef = useRef<HTMLDivElement>(null); const textareaRef = useRef<HTMLTextAreaElement>(null);
   const achievementAudio = useRef<HTMLAudioElement | null>(null);
@@ -145,7 +176,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  // === АВТОМАТИЧЕСКОЕ СОЗДАНИЕ СЕССИИ ПРИ ВХОДЕ ===
   const checkUser = async () => {
     const supabase = getSupabase();
     let { data: { session } } = await supabase.auth.getSession();
@@ -153,7 +183,17 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       const { data } = await supabase.auth.signInAnonymously();
       session = data.session;
     }
-    if (session) setUserId(session.user.id);
+    if (session) {
+      setUserId(session.user.id);
+      // Загружаем активные титулы пользователя для предпросмотра
+      const { data: owned } = await supabase
+        .from("user_titles")
+        .select("title_id, is_active, titles(*)")
+        .eq("user_id", session.user.id);
+      const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+      setAllOwnedTitles(owned);
+      setActiveTitles(owned.filter((t: any) => t.is_active));
+    }
   };
 
   const fetchCounts = async () => {
@@ -168,24 +208,64 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     setIsFetching(true);
     const supabase = getSupabase();
     const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
-    if (data) {
-      setPosts(data);
-      const ids = Array.from(new Set(data.map((p: any) => p.user_id).filter(Boolean)));
-      if (ids.length > 0) {
-        try {
-          const res = await fetch("/api/get-titles", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userIds: ids }),
-          });
-          const r = await res.json();
-          setTitlesMap(r.map || {});
-        } catch { setTitlesMap({}); }
-      } else {
-        setTitlesMap({});
-      }
-    }
+    if (data) setPosts(data);
     setIsFetching(false);
+  };
+
+  const applyPassword = async () => {
+    if (!titlePassword.trim()) {
+      setTitleStatus("Введи пароль");
+      setTimeout(() => setTitleStatus(null), 2000);
+      return;
+    }
+    setApplyingPassword(true);
+    setTitleStatus("Применение...");
+    try {
+      const res = await authFetch("/api/apply-password", { password: titlePassword.trim() });
+      const result = await res.json();
+      if (res.ok) {
+        setTitleStatus("✓ Титулы активированы!");
+        setActiveTitles(result.activeTitles || []);
+        setTitlePassword("");
+        // Обновляем список всех титулов
+        const supabase = getSupabase();
+        const { data: owned } = await supabase
+          .from("user_titles")
+          .select("title_id, is_active, titles(*)")
+          .eq("user_id", userId);
+        const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+        setAllOwnedTitles(owned);
+        setActiveTitles(owned.filter((t: any) => t.is_active));
+      } else {
+        setTitleStatus(result.error || "Неверный пароль");
+      }
+    } catch (e: any) {
+      setTitleStatus(e?.message || "Ошибка");
+    } finally {
+      setApplyingPassword(false);
+      setTimeout(() => setTitleStatus(null), 3000);
+    }
+  };
+
+  const toggleTitleActive = async (titleId: number) => {
+    const supabase = getSupabase();
+    const title = allOwnedTitles.find(t => t.id === titleId);
+    if (!title) return;
+    const newActive = !title.is_active;
+    const activeCount = allOwnedTitles.filter(t => t.is_active).length;
+    if (newActive && activeCount >= 3) {
+      setTitleStatus("Максимум 3 активных титула");
+      setTimeout(() => setTitleStatus(null), 2000);
+      return;
+    }
+    await supabase.from("user_titles").update({ is_active: newActive }).eq("user_id", userId).eq("title_id", titleId);
+    const { data: owned } = await supabase
+      .from("user_titles")
+      .select("title_id, is_active, titles(*)")
+      .eq("user_id", userId);
+    const owned = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
+    setAllOwnedTitles(owned);
+    setActiveTitles(owned.filter((t: any) => t.is_active));
   };
 
   const checkTitles = async () => {
@@ -198,24 +278,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
         if (achievementAudio.current) achievementAudio.current.play().catch(() => {});
       }
     } catch (e) { console.warn("Title check failed:", e); }
-  };
-
-  const installTitles = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text || text.trim().length < 10) { setTitleStatus("Буфер пуст или слишком короткий"); setTimeout(() => setTitleStatus(null), 3000); return; }
-      const res = await authFetch("/api/verify-title-password", { password: text.trim() });
-      const result = await res.json();
-      if (res.ok) {
-        const res2 = await authFetch("/api/check-titles", {});
-        const result2 = await res2.json();
-        const n = result2.titles?.length || 0;
-        setTitleStatus(n > 0 ? `✓ Титулы активированы! Новых: ${n}` : "✓ Пароль верный. Новых титулов пока нет.");
-        if (n > 0 && result2.titles) { setNewTitles(result2.titles); if (achievementAudio.current) achievementAudio.current.play().catch(() => {}); }
-      } else if (res.status === 401) { setTitleStatus("Нет сессии — сначала создай любой пост"); }
-      else { setTitleStatus(result.error || "Неверный пароль"); }
-    } catch (e: any) { setTitleStatus(e?.message === "Нет сессии" ? "Нет сессии — сначала создай любой пост" : "Не удалось прочитать буфер обмена"); }
-    setTimeout(() => setTitleStatus(null), 3500);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -257,7 +319,7 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
       if (replyTo) {
         const parentPost = posts.find((p: any) => p.id === replyTo.id); let rootId = replyTo.id;
         if (parentPost && parentPost.parent_id) rootId = parentPost.parent_id;
-        await authFetch("/api/bump-thread", { threadId: rootId });
+        await supabase.from("posts").update({ bumped_at: new Date().toISOString() }).eq("id", rootId);
       }
       setContent(""); setFile(null); setReplyTo(null); setIsSpoiler(false); setFormOpen(false);
       await fetchPosts(); setCooldown(true); setTimeout(() => setCooldown(false), 30000);
@@ -344,6 +406,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     if (searchQuery) { const q = searchQuery.toLowerCase(); return (t.content || "").toLowerCase().includes(q) || (t.nickname && t.nickname.toLowerCase().includes(q)); }
     return true;
   });
+
+  const rarityColors = {
+    common: "bg-gray-100 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700",
+    rare: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700",
+    epic: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700",
+    legendary: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-300 dark:border-yellow-700",
+  };
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#0b141a] text-slate-900 dark:text-slate-100 pb-24 font-sans relative">
@@ -443,15 +512,73 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
 
                   <div className="flex items-center gap-2">
                     <input type="text" placeholder="Твой ник (необязательно)" value={nickname} onChange={(e) => setNickname(e.target.value)} className="flex-1 border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
-                    <button type="button" onClick={installTitles} className="shrink-0 w-10 h-10 rounded-lg bg-gradient-to-r from-yellow-500 to-yellow-700 text-white hover:from-yellow-600 hover:to-yellow-800 transition flex items-center justify-center" title="Вставь пароль из буфера обмена">
-                      <I d={P.trophy} className="w-5 h-5" />
-                    </button>
                   </div>
-                  {titleStatus && (
-                    <div className={`text-xs px-3 py-1.5 rounded-lg ${titleStatus.startsWith("✓") ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400"}`}>
-                      {titleStatus}
+
+                  {/* Поле ввода пароля титулов */}
+                  <div className="bg-slate-50 dark:bg-[#121d21] rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <I d={P.key} className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Титулы для этого поста</span>
                     </div>
-                  )}
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={titlePassword}
+                        onChange={(e) => setTitlePassword(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyPassword(); } }}
+                        placeholder="Вставь пароль титулов..."
+                        className="flex-1 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={applyPassword}
+                        disabled={applyingPassword || !titlePassword.trim()}
+                        className="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 disabled:bg-slate-400 text-white rounded-lg font-bold text-sm transition"
+                      >
+                        {applyingPassword ? "..." : "Применить"}
+                      </button>
+                    </div>
+                    {titleStatus && (
+                      <div className={`text-xs px-2 py-1 rounded ${titleStatus.startsWith("✓") ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400"}`}>
+                        {titleStatus}
+                      </div>
+                    )}
+                    {/* Предпросмотр активных титулов */}
+                    {activeTitles.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {activeTitles.map((t: any) => (
+                          <span
+                            key={t.id}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-bold ${rarityColors[t.rarity] || rarityColors.common}`}
+                          >
+                            <I d={P.star} className="w-3 h-3" />
+                            {t.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {allOwnedTitles.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">Управление (макс 3 активных):</p>
+                        <div className="flex flex-wrap gap-1">
+                          {allOwnedTitles.map((t: any) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => toggleTitleActive(t.id)}
+                              className={`px-2 py-1 rounded border text-[10px] font-bold transition ${
+                                t.is_active
+                                  ? "bg-green-600 text-white border-green-700"
+                                  : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-600"
+                              }`}
+                            >
+                              {t.is_active ? "✓ " : ""}{t.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <textarea ref={textareaRef} placeholder="Текст сообщения (необязательно, если есть файл)..." value={content} onChange={(e) => setContent(e.target.value)} rows={4} className="border border-slate-300 dark:border-slate-700 bg-transparent rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 resize-none font-mono" />
 
@@ -509,12 +636,13 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
             ) : (
               filteredThreads.map((thread: any) => {
                 const replies = getReplies(thread.id);
+                const threadTitles = thread.title_snapshot || [];
                 return (
                   <div id={`post-${thread.id}`} key={thread.id} className="bg-white dark:bg-[#1a282d] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col scroll-mt-20">
                     <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2 mb-2 flex-wrap">
                         <span className={`font-bold ${thread.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{thread.nickname || "Аноним"}</span>
-                        <TitleBadges titles={thread.user_id ? (titlesMap[thread.user_id] || []) : []} />
+                        <TitleBadges titles={threadTitles} />
                         <span className="text-xs text-slate-400">{new Date(thread.created_at).toLocaleString("ru-RU")}</span>
                         <span className="text-xs text-slate-400 ml-auto">№{thread.id} · Ответов: {replies.length}</span>
                         <button onClick={() => handleShare(thread)} className="text-slate-400 hover:text-blue-500"><I d={copied === thread.id ? P.check : P.share} className="w-4 h-4" /></button>
@@ -525,19 +653,22 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
                     </div>
                     {replies.length > 0 && (
                       <div className="bg-slate-50 dark:bg-[#121d21] flex flex-col">
-                        {replies.map((reply: any) => (
-                          <div id={`post-${reply.id}`} key={reply.id} className="p-4 border-t border-slate-100 dark:border-slate-800 ml-4 border-l-2 border-l-blue-300 dark:border-l-blue-900 scroll-mt-20">
-                            <div className="flex items-center gap-2 mb-1 flex-wrap">
-                              <span className={`font-bold text-sm ${reply.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{reply.nickname || "Аноним"}</span>
-                              <TitleBadges titles={reply.user_id ? (titlesMap[reply.user_id] || []) : []} />
-                              <span className="text-xs text-slate-400">{new Date(reply.created_at).toLocaleString("ru-RU")}</span>
-                              <span className="text-xs text-slate-400 ml-auto">№{reply.id}</span>
+                        {replies.map((reply: any) => {
+                          const replyTitles = reply.title_snapshot || [];
+                          return (
+                            <div id={`post-${reply.id}`} key={reply.id} className="p-4 border-t border-slate-100 dark:border-slate-800 ml-4 border-l-2 border-l-blue-300 dark:border-l-blue-900 scroll-mt-20">
+                              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                <span className={`font-bold text-sm ${reply.nickname ? "text-blue-700 dark:text-blue-400" : "text-slate-500 dark:text-slate-400"}`}>{reply.nickname || "Аноним"}</span>
+                                <TitleBadges titles={replyTitles} />
+                                <span className="text-xs text-slate-400">{new Date(reply.created_at).toLocaleString("ru-RU")}</span>
+                                <span className="text-xs text-slate-400 ml-auto">№{reply.id}</span>
+                              </div>
+                              <div className="text-slate-800 dark:text-slate-200 text-sm whitespace-pre-wrap">{renderContent(reply.content)}</div>
+                              <PostMedia url={reply.image_url} isSpoiler={reply.is_spoiler} />
+                              <div className="mt-2 flex justify-end"><button onClick={() => handleReplyClick(reply.id)} className="text-xs text-slate-400 hover:text-blue-500">Ответить</button></div>
                             </div>
-                            <div className="text-slate-800 dark:text-slate-200 text-sm whitespace-pre-wrap">{renderContent(reply.content)}</div>
-                            <PostMedia url={reply.image_url} isSpoiler={reply.is_spoiler} />
-                            <div className="mt-2 flex justify-end"><button onClick={() => handleReplyClick(reply.id)} className="text-xs text-slate-400 hover:text-blue-500">Ответить</button></div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                     <div className="p-3 bg-white dark:bg-[#1a282d] border-t border-slate-100 dark:border-slate-800">
