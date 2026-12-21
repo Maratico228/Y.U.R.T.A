@@ -167,21 +167,32 @@ export default function TitlesPage() {
     }
   };
 
-  const toggleTitle = async (titleId: number) => {
-    if (!userId) return;
-    const supabase = getSupabase();
-    const title = ownedTitles.find(t => t.id === titleId);
-    if (!title) return;
-    const newActive = !title.is_active;
-    const activeCount = ownedTitles.filter(t => t.is_active).length;
-    if (newActive && activeCount >= 3) {
-      setError("Максимум 3 активных титула. Сначала деактивируй другой.");
+const toggleTitle = async (titleId: number) => {
+  if (!userId) return;
+  const title = ownedTitles.find(t => t.id === titleId);
+  if (!title) return;
+  const newActive = !title.is_active;
+  const activeCount = ownedTitles.filter(t => t.is_active).length;
+  if (newActive && activeCount >= 3) {
+    setError("Максимум 3 активных титула. Сначала деактивируй другой.");
+    setTimeout(() => setError(null), 3000);
+    return;
+  }
+  try {
+    const res = await authFetch("/api/toggle-title", { titleId, isActive: newActive });
+    const result = await res.json();
+    if (!res.ok) {
+      setError(result.error || "Ошибка");
       setTimeout(() => setError(null), 3000);
       return;
     }
-    await supabase.from("user_titles").update({ is_active: newActive }).eq("user_id", userId).eq("title_id", titleId);
-    await loadTitles(userId);
-  };
+    // Оптимистичное обновление
+    setOwnedTitles(prev => prev.map(t => t.id === titleId ? { ...t, is_active: newActive } : t));
+  } catch (e: any) {
+    setError(e?.message || "Ошибка сети");
+    setTimeout(() => setError(null), 3000);
+  }
+};
 
   const rarityColors = {
     common: { bg: "bg-gray-100 dark:bg-gray-900", border: "border-gray-300 dark:border-gray-700", text: "text-gray-600 dark:text-gray-400" },
