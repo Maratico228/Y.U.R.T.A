@@ -130,7 +130,9 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme === "dark") { document.documentElement.classList.add("dark"); setIsDark(true); } else if (savedTheme === "light") { document.documentElement.classList.remove("dark"); setIsDark(false); }
-    fetchPosts(); fetchCounts(); checkUser();
+    checkUser();
+    fetchPosts();
+    fetchCounts();
     achievementAudio.current = new Audio("/achievement.mp3");
     const onScroll = () => setShowScrollTop(window.scrollY > 500);
     window.addEventListener("scroll", onScroll);
@@ -143,9 +145,14 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  // === АВТОМАТИЧЕСКОЕ СОЗДАНИЕ СЕССИИ ПРИ ВХОДЕ ===
   const checkUser = async () => {
     const supabase = getSupabase();
-    const { data: { session } } = await supabase.auth.getSession();
+    let { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      const { data } = await supabase.auth.signInAnonymously();
+      session = data.session;
+    }
     if (session) setUserId(session.user.id);
   };
 
@@ -163,7 +170,6 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     const { data } = await supabase.from("posts").select("*").eq("board_slug", params.slug).order("bumped_at", { ascending: false });
     if (data) {
       setPosts(data);
-      // загрузка активных титулов авторов
       const ids = Array.from(new Set(data.map((p: any) => p.user_id).filter(Boolean)));
       if (ids.length > 0) {
         try {
