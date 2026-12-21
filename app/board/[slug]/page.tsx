@@ -247,26 +247,35 @@ export default function BoardPage({ params }: { params: { slug: string } }) {
     }
   };
 
-  const toggleTitleActive = async (titleId: number) => {
-    const supabase = getSupabase();
-    const title = allOwnedTitles.find(t => t.id === titleId);
-    if (!title) return;
-    const newActive = !title.is_active;
-    const activeCount = allOwnedTitles.filter(t => t.is_active).length;
-    if (newActive && activeCount >= 3) {
-      setTitleStatus("Максимум 3 активных титула");
+const toggleTitleActive = async (titleId: number) => {
+  const title = allOwnedTitles.find(t => t.id === titleId);
+  if (!title) return;
+  const newActive = !title.is_active;
+  const activeCount = allOwnedTitles.filter(t => t.is_active).length;
+  if (newActive && activeCount >= 3) {
+    setTitleStatus("Максимум 3 активных титула");
+    setTimeout(() => setTitleStatus(null), 2000);
+    return;
+  }
+  try {
+    const res = await authFetch("/api/toggle-title", { titleId, isActive: newActive });
+    const result = await res.json();
+    if (!res.ok) {
+      setTitleStatus(result.error || "Ошибка");
       setTimeout(() => setTitleStatus(null), 2000);
       return;
     }
-    await supabase.from("user_titles").update({ is_active: newActive }).eq("user_id", userId).eq("title_id", titleId);
-    const { data: owned } = await supabase
-      .from("user_titles")
-      .select("title_id, is_active, titles(*)")
-      .eq("user_id", userId);
-    const ownedList = (owned || []).map((o: any) => ({ ...o.titles, is_active: o.is_active })).filter((t: any) => t.id);
-    setAllOwnedTitles(ownedList);
-    setActiveTitles(ownedList.filter((t: any) => t.is_active));
-  };
+    // Обновляем локальное состояние
+    setAllOwnedTitles(prev => prev.map(t => t.id === titleId ? { ...t, is_active: newActive } : t));
+    setActiveTitles(prev => {
+      if (newActive) return [...prev, title].slice(0, 3);
+      return prev.filter(t => t.id !== titleId);
+    });
+  } catch (e: any) {
+    setTitleStatus(e?.message || "Ошибка сети");
+    setTimeout(() => setTitleStatus(null), 2000);
+  }
+};
 
   const checkTitles = async () => {
     try {
